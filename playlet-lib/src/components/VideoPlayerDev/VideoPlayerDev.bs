@@ -1917,10 +1917,16 @@ function OnChannelStatusJobDone(event as object) as void
 end function
 
 ' The status/subscribe jobs write the node field; on success the open menu relabels Subscribe <-> Unsubscribe.
+' The write comes from a JobTask, so this observer runs as a cross-thread rendezvous on the render thread: it
+' must only refresh the rows. Re-running SetMenuLevel here would swap the focused list's content, reset its
+' focus and re-fire the always-notify focus field re-entrantly inside that callback — that can wedge the
+' render thread (the channel button freeze).
 function OnChannelSubscriptionStatus() as void
     m.channelSubscribed = m.channelStatusNode.isSubscribed
     if m.menuLevel = PlayerOverlayLogic.Level.Channel
-        SetMenuLevel(PlayerOverlayLogic.Level.Channel)
+        m.menuRows = PlayerOverlayLogic.ChannelRows(CurrentProfile() <> invalid, m.channelSubscribed)
+        m.playerMenu.rows = m.menuRows
+        m.playerMenu.focusIndex = 0
     end if
 end function
 
@@ -2011,6 +2017,12 @@ function OnLinkedChannelLoaded() as void
     m.pendingChannel = invalid
     channel.UnobserveField("loadState")
     if state <> FeedLoadState.Loaded
+        return
+    end if
+    ' this observer runs inside a field-change callback: a throw here (an unbound appController) crashes the
+    ' app instead of being contained, so dereference nothing unguarded past this point.
+    if m.appController = invalid
+        LogError("OnLinkedChannelLoaded: no appController bound; cannot open the channel")
         return
     end if
     ChannelUtils.Open(channel, m.appController)

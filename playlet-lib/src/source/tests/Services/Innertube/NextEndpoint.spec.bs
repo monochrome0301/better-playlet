@@ -138,6 +138,44 @@ namespace Tests
             m.assertEqual(links[1].label, "UCabc")
         end function
 
+        @it("reads the description's links from their urlEndpoint, keeping only YouTube pages")
+        function _()
+            content = "channel handle video youtu.be shorts twitch"
+            secondary = {
+                attributedDescription: {
+                    content: content
+                    commandRuns: [
+                        ' a channel handle, as current watch pages link it
+                        { startIndex: 0, length: 14, onTap: { innertubeCommand: { urlEndpoint: { url: "https://www.youtube.com/@MrGrefg" } } } }
+                        ' a channel vanity URL
+                        { startIndex: 15, length: 6, onTap: { innertubeCommand: { urlEndpoint: { url: "https://www.youtube.com/c/TheGrefg" } } } }
+                        ' a watch URL, query included
+                        { startIndex: 22, length: 5, onTap: { innertubeCommand: { urlEndpoint: { url: "https://www.youtube.com/watch?v=vid9&t=30" } } } }
+                        ' a short-form video
+                        { startIndex: 28, length: 8, onTap: { innertubeCommand: { urlEndpoint: { url: "https://youtube.com/shorts/vidShort" } } } }
+                        ' an external link wrapped in a redirect: not openable by the app
+                        { startIndex: 37, length: 6, onTap: { innertubeCommand: { urlEndpoint: { url: "https://www.youtube.com/redirect?event=video_description&q=https%3A%2F%2Fwww.twitch.tv%2Fthegrefg&v=vid1" } } } }
+                        ' a redirect back to a channel
+                        { startIndex: 44, length: 5, onTap: { innertubeCommand: { urlEndpoint: { url: "https://www.youtube.com/redirect?q=https%3A%2F%2Fwww.youtube.com%2F%40Rubius" } } } }
+                    ]
+                }
+            }
+
+            links = Innertube.ParseDescriptionLinks(secondary)
+
+            m.assertEqual(links.Count(), 5)
+            m.assertEqual(links[0].kind, "channel")
+            m.assertEqual(links[0].id, "@MrGrefg")
+            m.assertEqual(links[1].kind, "channel")
+            m.assertEqual(links[1].id, "https://www.youtube.com/c/TheGrefg")
+            m.assertEqual(links[2].kind, "video")
+            m.assertEqual(links[2].id, "vid9")
+            m.assertEqual(links[3].kind, "video")
+            m.assertEqual(links[3].id, "vidShort")
+            m.assertEqual(links[4].kind, "channel")
+            m.assertEqual(links[4].id, "@Rubius")
+        end function
+
         @it("reads the game the video is about from the structured description, skipping the people mentioned")
         function _()
             payload = m.Payload(invalid, invalid)

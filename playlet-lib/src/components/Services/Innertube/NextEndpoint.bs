@@ -402,6 +402,7 @@ namespace Innertube
             id = ""
             watch = ObjectUtils.Dig(command, ["watchEndpoint"])
             browse = ObjectUtils.Dig(command, ["browseEndpoint"])
+            urlEndpoint = ObjectUtils.Dig(command, ["urlEndpoint"])
             if IsAssociativeArray(watch) and not ValidBool(watch.continuePlayback)
                 kind = "video"
                 id = ValidString(watch.videoId)
@@ -409,6 +410,13 @@ namespace Innertube
                 ' channel browse ids start with UC; playlists (VL…, PL…) are not offered.
                 kind = "channel"
                 id = ValidString(browse.browseId)
+            else if IsAssociativeArray(urlEndpoint)
+                ' Current watch pages link every description mention through a urlEndpoint.
+                target = ParseDescriptionLinkUrl(ValidString(urlEndpoint.url))
+                if target <> invalid
+                    kind = target.kind
+                    id = target.id
+                end if
             end if
             if StringUtils.IsNullOrEmpty(id) or seen.DoesExist(kind + id)
                 continue for
@@ -423,6 +431,86 @@ namespace Innertube
             links.Push({ kind: kind, id: id, label: label })
         end for
         return links
+    end function
+
+    ' A urlEndpoint's target: YouTube pages become video/channel links, other hosts are skipped because
+    ' the app cannot open them. External links are wrapped in a youtube.com/redirect whose q query param
+    ' carries the target. A channel without its UC id (a handle or a vanity URL) is offered as-is;
+    ' loading the channel resolves it.
+    function ParseDescriptionLinkUrl(url as string) as dynamic
+        if StringUtils.IsNullOrEmpty(url)
+            return invalid
+        end if
+
+        if LCase(url).StartsWith("https://www.youtube.com/redirect")
+            url = CreateObject("roUrlTransfer").Unescape(UrlQueryParamValue(url, "q"))
+            if StringUtils.IsNullOrEmpty(url)
+                return invalid
+            end if
+        end if
+
+        rest = ""
+        isShortHost = LCase(url).StartsWith("https://youtu.be/")
+        for each host in ["https://youtu.be/", "https://youtube.com/", "https://www.youtube.com/", "https://m.youtube.com/", "https://music.youtube.com/"]
+            if LCase(url).StartsWith(host)
+                rest = url.Mid(host.Len())
+                exit for
+            end if
+        end for
+        if rest = ""
+            return invalid
+        end if
+
+        questionMark = rest.InStr("?")
+        if questionMark > -1
+            rest = rest.Left(questionMark)
+        end if
+        while rest.Right(1) = "/"
+            rest = rest.Left(rest.Len() - 1)
+        end while
+
+        if isShortHost
+            ' youtu.be/VIDEOID
+            return { kind: "video", id: rest }
+        end if
+
+        if rest = "watch"
+            return { kind: "video", id: UrlQueryParamValue(url, "v") }
+        end if
+
+        if rest.StartsWith("shorts/")
+            return { kind: "video", id: rest.Mid(7) }
+        end if
+
+        if rest.StartsWith("channel/")
+            return { kind: "channel", id: rest.Mid(8) }
+        end if
+
+        if rest.Left(1) = "@"
+            return { kind: "channel", id: rest }
+        end if
+
+        if rest.StartsWith("user/") or rest.StartsWith("c/")
+            ' a vanity URL without the handle shape; only the full URL can be resolved later.
+            return { kind: "channel", id: "https://www.youtube.com/" + rest }
+        end if
+
+        return invalid
+    end function
+
+    ' The value of a URL's query param, "" when it is missing or has no value.
+    function UrlQueryParamValue(url as string, name as string) as string
+        questionMark = url.InStr("?")
+        if questionMark < 0
+            return ""
+        end if
+        for each pair in url.Mid(questionMark + 1).Split("&")
+            equals = pair.InStr("=")
+            if equals > 0 and pair.Left(equals) = name
+                return pair.Mid(equals + 1)
+            end if
+        end for
+        return ""
     end function
 
     ' Current shape is the segmented like/dislike view; older responses carry a toggle button.

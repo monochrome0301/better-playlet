@@ -27,7 +27,14 @@ function JobTaskLoop() as void
             end if
             if field = "request"
                 request = msg.getData()
-                JobRequest.Execute(request)
+                ' BaseJob catches ExecuteJob's own errors, but anything thrown outside it (building the job
+                ' node, its input, the dispatch) would kill this thread: the task never reports ready, stays
+                ' busy forever, and after enough dead tasks no job ever runs again.
+                try
+                    JobRequest.Execute(request)
+                catch error
+                    LogError("JobTask: request failed", error)
+                end try
                 m.top.ready = true
             end if
         end if

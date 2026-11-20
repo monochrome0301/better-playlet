@@ -1,0 +1,23 @@
+import "pkg:/components/Services/Innertube/ResolveUrlEndpoint.bs"
+
+namespace Tests
+
+    @suite
+    class ChannelContentJobTests extends Rooibos.BaseTestSuite
+
+        @describe("ResolveChannelId")
+
+        @it("passes a UC id through without resolving")
+        function _()
+            m.assertEqual(Innertube.ResolveChannelId("UCabc123"), "UCabc123")
+        end function
+
+        @it("rejects ids that are neither a UC id, a handle nor a URL")
+        function _()
+            m.assertEqual(Innertube.ResolveChannelId(""), "")
+            m.assertEqual(Innertube.ResolveChannelId("TheGrefg"), "")
+        end function
+
+    end class
+
+end namespace

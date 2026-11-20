@@ -1,3 +1,4 @@
+import "pkg:/components/Services/Innertube/ResolveUrlEndpoint.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 
@@ -13,8 +14,17 @@ function ExecuteJob() as void
         return
     end if
 
-    service = new Invidious.InvidiousService(invidiousNode)
     cancellation = JobGetCancellation()
+
+    authorId = Innertube.ResolveChannelId(contentNode.authorId, cancellation)
+    if authorId = ""
+        contentNode.loadState = FeedLoadState.Error
+        JobError(`Cannot resolve channel "${contentNode.authorId}"`)
+        return
+    end if
+    contentNode.authorId = authorId
+
+    service = new Invidious.InvidiousService(invidiousNode)
     response = service.GetChannel(contentNode.authorId, cancellation)
 
     if JobIsCancelled()

@@ -1,5 +1,7 @@
 import "pkg:/components/Services/Innertube/Context.bs"
 import "pkg:/source/services/HttpClient.bs"
+import "pkg:/source/utils/ObjectUtils.bs"
+import "pkg:/source/utils/Types.bs"
 
 namespace Innertube
     function CreateResolveUrlRequest(url as string) as HttpClient.Request
@@ -14,5 +16,36 @@ namespace Innertube
         request.Headers(Innertube.CreateHeaders(ClientType.Web))
 
         return request
+    end function
+
+    ' A channel identifier a channel feed can load: a UC id passes through; a description link can also carry
+    ' a handle ("@mrgrefg") or a vanity URL, which resolve_url turns into the channel's UC id. "" when it
+    ' cannot be resolved.
+    function ResolveChannelId(authorId as string, cancellation = invalid as object) as string
+        if authorId.StartsWith("UC")
+            return authorId
+        end if
+
+        url = authorId
+        if url.StartsWith("@")
+            url = "https://www.youtube.com/" + url
+        end if
+        if not url.StartsWith("http")
+            return ""
+        end if
+
+        request = Innertube.CreateResolveUrlRequest(url)
+        request.Cancellation(cancellation)
+
+        response = request.Await()
+        if not response.IsSuccess()
+            return ""
+        end if
+
+        ucid = ValidString(ObjectUtils.Dig(response.Json(), ["endpoint", "browseEndpoint", "browseId"]))
+        if not ucid.StartsWith("UC")
+            return ""
+        end if
+        return ucid
     end function
 end namespace
