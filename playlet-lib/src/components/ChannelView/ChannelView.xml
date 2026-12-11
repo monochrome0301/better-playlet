@@ -3,7 +3,9 @@
         <field id="content" type="node" onChange="OnContentSet" />
         <field id="authorId" type="string" onChange="OnAuthorIdChange" />
         <field id="isSubscribed" type="boolean" onChange="OnSubscriptionChanged" />
+        <field id="returnToPlayer" type="boolean" value="false" />
         <field id="appController" type="node" bind="/AppController" />
+        <field id="videoQueue" type="node" bind="/VideoQueue" />
         <field id="invidious" type="node" bind="/Invidious" />
         <field id="profilesService" type="node" bind="/ProfilesService" />
         <field id="preferences" type="node" bind="/Preferences" />

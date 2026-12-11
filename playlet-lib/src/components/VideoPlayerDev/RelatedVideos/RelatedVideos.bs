@@ -4,14 +4,20 @@ import "pkg:/source/utils/Types.bs"
 
 function Init()
     m.top.focusable = true
+    m.pendingSelection = -1
     m.grid = m.top.findNode("grid")
     m.statusLabel = m.top.findNode("statusLabel")
+    m.selectTimer = m.top.findNode("selectTimer")
     m.grid.observeField("itemSelected", FuncName(OnItemSelected))
     m.grid.observeField("upAtTop", FuncName(OnUpAtTop))
+    m.selectTimer.observeField("fire", FuncName(OnSelectTimer))
     OnStatusSet()
 end function
 
 ' The grid owns navigation and selection; the overlay only reports the pick, the load-more tile, and Back.
+' Defer emitting `selected` until after MarkupGrid finishes its itemSelected dispatch: the coordinator's
+' handler clears grid.content and removes the player from the scene graph, which can wedge SceneGraph
+' when executed synchronously inside MarkupGrid's itemSelected callback.
 function OnItemSelected(event as object) as void
     index = event.getData()
     item = invalid
@@ -22,11 +28,32 @@ function OnItemSelected(event as object) as void
         m.top.loadMore = true
         return
     end if
+    if m.pendingSelection >= 0
+        return
+    end if
+    m.pendingSelection = index
+    m.selectTimer.control = "start"
+end function
+
+function OnSelectTimer() as void
+    index = m.pendingSelection
+    m.pendingSelection = -1
+    if index < 0 or not m.top.visible or m.grid.content = invalid
+        return
+    end if
     m.top.selected = { index: index }
+end function
+
+function CancelPendingSelection() as void
+    m.pendingSelection = -1
+    if m.selectTimer <> invalid
+        m.selectTimer.control = "stop"
+    end if
 end function
 
 ' Up on the feed's first row leaves the feed.
 function OnUpAtTop() as void
+    CancelPendingSelection()
     m.top.closed = true
 end function
 
@@ -43,11 +70,15 @@ function OnStatusSet() as void
 end function
 
 function OnFocusChange() as void
+    if not m.top.focus
+        CancelPendingSelection()
+    end if
     NodeSetFocus(m.grid, m.top.focus)
 end function
 
 function OnKeyEvent(key as string, press as boolean) as boolean
     if press and key = RemoteKeys.Back
+        CancelPendingSelection()
         m.top.closed = true
         return true
     end if

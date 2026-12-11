@@ -1911,22 +1911,20 @@ end function
 function OnChannelStatusJobDone(event as object) as void
     callback = event.getRoSGNode()
     JobSystem.UnobserveCallback(callback)
-    if callback = m.channelStatusJob
+    if callback <> invalid and m.channelStatusJob <> invalid and callback.isSameNode(m.channelStatusJob)
         m.channelStatusJob = invalid
     end if
 end function
 
 ' The status/subscribe jobs write the node field; on success the open menu relabels Subscribe <-> Unsubscribe.
 ' The write comes from a JobTask, so this observer runs as a cross-thread rendezvous on the render thread: it
-' must only refresh the rows. Re-running SetMenuLevel here would swap the focused list's content, reset its
-' focus and re-fire the always-notify focus field re-entrantly inside that callback — that can wedge the
-' render thread (the channel button freeze).
+' must only refresh the rows in place. Re-running SetMenuLevel or replacing the focused list's content here
+' can drop focus from optionsList or wedge the render thread while the overlay still swallows Back.
 function OnChannelSubscriptionStatus() as void
     m.channelSubscribed = m.channelStatusNode.isSubscribed
     if m.menuLevel = PlayerOverlayLogic.Level.Channel
         m.menuRows = PlayerOverlayLogic.ChannelRows(CurrentProfile() <> invalid, m.channelSubscribed)
         m.playerMenu.rows = m.menuRows
-        m.playerMenu.focusIndex = 0
     end if
 end function
 
@@ -2025,8 +2023,11 @@ function OnLinkedChannelLoaded() as void
         LogError("OnLinkedChannelLoaded: no appController bound; cannot open the channel")
         return
     end if
-    ChannelUtils.Open(channel, m.appController)
-    ClosePlayer()
+    ChannelUtils.Open(channel, m.appController, true)
+    MinimizeReset()
+    if m.videoQueue <> invalid and VideoQueueUtils.IsVideoPlayerFullScreen(m.videoQueue)
+        VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
+    end if
 end function
 
 '===============================================================================
@@ -3124,6 +3125,9 @@ function OnClose() as void
     m.liveChatList.unobserveField("closed")
     m.videoDetails.unobserveField("closed")
     m.videoDetails.unobserveField("selected")
+    m.relatedVideos.unobserveField("closed")
+    m.relatedVideos.unobserveField("selected")
+    m.relatedVideos.unobserveField("loadMore")
     m.channelStatusNode.UnobserveField("isSubscribed")
     if m.channelStatusJob <> invalid
         m.channelStatusJob.cancel = true
@@ -3251,7 +3255,7 @@ end function
 function OnPlaylistListJobDone(event as object) as void
     callback = event.getRoSGNode()
     JobSystem.UnobserveCallback(callback)
-    if callback = m.playlistListJob
+    if callback <> invalid and m.playlistListJob <> invalid and callback.isSameNode(m.playlistListJob)
         m.playlistListJob = invalid
     end if
 
@@ -3297,7 +3301,7 @@ end function
 function OnPlaylistAddJobDone(event as object) as void
     callback = event.getRoSGNode()
     JobSystem.UnobserveCallback(callback)
-    if callback = m.playlistAddJob
+    if callback <> invalid and m.playlistAddJob <> invalid and callback.isSameNode(m.playlistAddJob)
         m.playlistAddJob = invalid
     end if
 
@@ -3356,7 +3360,7 @@ end function
 function OnPlaylistCreateJobDone(event as object) as void
     callback = event.getRoSGNode()
     JobSystem.UnobserveCallback(callback)
-    if callback = m.playlistCreateJob
+    if callback <> invalid and m.playlistCreateJob <> invalid and callback.isSameNode(m.playlistCreateJob)
         m.playlistCreateJob = invalid
     end if
 

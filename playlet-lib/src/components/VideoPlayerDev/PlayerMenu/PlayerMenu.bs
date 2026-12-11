@@ -14,20 +14,40 @@ function OnFocusChange() as void
 end function
 
 function OnRowsSet() as void
-    content = CreateObject("roSGNode", "ContentNode")
+    validRows = []
     rows = m.top.rows
     if IsArray(rows)
         for each row in rows
-            if not IsAssociativeArray(row)
-                continue for
+            if IsAssociativeArray(row)
+                validRows.Push(ValidString(row.title))
             end if
-            item = content.createChild("ContentNode")
-            item.title = ValidString(row.title)
         end for
     end if
+
+    ' Update existing row titles in-place when the item count is unchanged so a focused LabelList
+    ' (e.g. Subscribe -> Unsubscribe while the channel menu is open) never swaps its content or drops focus.
+    existing = m.list.content
+    if existing <> invalid and existing.getChildCount() = validRows.Count()
+        for i = 0 to validRows.Count() - 1
+            item = existing.getChild(i)
+            if item.title <> validRows[i]
+                item.title = validRows[i]
+            end if
+        end for
+        return
+    end if
+
+    content = CreateObject("roSGNode", "ContentNode")
+    for each title in validRows
+        item = content.createChild("ContentNode")
+        item.title = title
+    end for
     m.list.content = content
     if content.getChildCount() > 0
         m.list.jumpToItem = 0
+    end if
+    if m.top.focus = true
+        NodeSetFocus(m.list, true)
     end if
 end function
 

@@ -1,9 +1,10 @@
 namespace ChannelUtils
-    function Open(contentNode as object, appController = invalid as object)
+    function Open(contentNode as object, appController = invalid as object, returnToPlayer = false as boolean)
         channelView = CreateObject("roSGNode", "ChannelView")
         if appController = invalid
             appController = m.appController
         end if
+        channelView.returnToPlayer = returnToPlayer
         appController@.PushScreen(channelView)
         channelView@.BindNode()
         channelView.content = contentNode
