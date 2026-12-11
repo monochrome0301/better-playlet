@@ -1262,11 +1262,11 @@
     </message>
     <message>
         <source>Do not show again</source>
-        <translation>No volver a mostrar de nuevo</translation>
+        <translation>No volver a mostrar</translation>
     </message>
     <message>
         <source>Recommended</source>
-        <translation>Recomendados</translation>
+        <translation>Recomendado</translation>
     </message>
     <message>
         <source>Courses</source>
@@ -1290,11 +1290,11 @@
     </message>
     <message>
         <source>Select a service to login</source>
-        <translation>Seleccione un servicio para iniciar sesion</translation>
+        <translation>Seleccione un servicio para iniciar sesión</translation>
     </message>
     <message>
         <source>Login to YouTube</source>
-        <translation>Iniciar sesion en YouTube</translation>
+        <translation>Iniciar sesión en YouTube</translation>
     </message>
     <message>
         <source>Open the link %1 and enter the following code:</source>

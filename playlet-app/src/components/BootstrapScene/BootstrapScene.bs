@@ -38,6 +38,8 @@ function CreateMainScene(_unused as dynamic) as void
 end function
 
 function LoadPlayletLib() as void
+    RemoveComponentLibrary()
+
     if m.playletLibUrlIndex >= m.playletLibUrls.Count()
         m.loadingIndicator.visible = false
         if m.shouldClearRegistryOnLoadFail = true
@@ -47,7 +49,6 @@ function LoadPlayletLib() as void
         return
     end if
 
-    RemoveComponentLibrary()
     uri = m.playletLibUrls[m.playletLibUrlIndex].link
     LoadComponentLibrary(uri)
 end function

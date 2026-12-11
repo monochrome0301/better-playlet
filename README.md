@@ -68,7 +68,7 @@ For everything related to Better-Playlet app development, see the [documentation
 
 ## Analytics and telemetry
 
-Roku collects usage data, and you can find the data made available to Better-Playlet on the [wiki](https://github.com/iBicha/playlet/wiki).
+Roku collects usage data, and you can find the data made available to Better-Playlet on the [wiki](https://github.com/iBicha/playlet/wiki). You can read more about [Playlet telemetry](https://github.com/iBicha/playlet/discussions/979).
 
 Better-Playlet can run on a variety of devices, with different capabilities and screen sizes, and different [Invidious](https://invidious.io/) instances, in addition to the experimentation YouTube does based on the account and/or IP. That's why it was necessary to collect telemetry/diagnostic data, to detect problems and fix them. However, you can disable this feature in the settings.
 
