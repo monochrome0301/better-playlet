@@ -425,6 +425,15 @@ namespace Tests
             m.assertEqual(rows[0].meta, "12 · 2 days ago · " + Tr(Locale.PlaybackMenu.ReadMore))
         end function
 
+        @it("marks a comment with an image as GIF and carries the image to the row")
+        function _()
+            image = { uri: "https://i.ytimg.com/c_exp/c1/image.webp", animated: true }
+            rows = PlayerOverlayLogic.CommentRows([m.Comment({ text: "", image: image })], false)
+            m.assertEqual(rows[0].meta, "GIF · 12 · 2 days ago")
+            m.assertEqual(rows[0].image.uri, image.uri)
+            m.assertEqual(rows[0].image.animated, true)
+        end function
+
         @describe("chapters")
 
         function Chapters() as object

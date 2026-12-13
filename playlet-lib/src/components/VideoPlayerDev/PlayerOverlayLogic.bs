@@ -608,9 +608,12 @@ namespace PlayerOverlayLogic
 
     ' --- Comments overlay rows ---
 
-    ' The comment's meta line: likes · age · the creator-heart marker.
+    ' The comment's meta line: likes · age · the creator-heart marker · a GIF marker.
     function CommentMeta(comment as object) as string
         parts = []
+        if IsAssociativeArray(comment.image)
+            parts.Push("GIF")
+        end if
         likes = ValidString(comment.likes)
         if likes <> ""
             parts.Push(likes)
@@ -681,6 +684,7 @@ namespace PlayerOverlayLogic
             indent: indent
             long: long
             pinned: ValidBool(comment.pinned)
+            image: comment.image
         }
     end function
 

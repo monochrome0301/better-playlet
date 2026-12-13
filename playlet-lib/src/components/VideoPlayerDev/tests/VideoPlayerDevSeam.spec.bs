@@ -1183,6 +1183,26 @@ namespace Tests
             m.top.findNode("autoHide").control = "stop"
         end function
 
+        ' The image travels with the comment into the reader, where CommentImage turns it into a still or
+        ' animated node. The reader clears it on Back so the decoded WebP does not outlive the overlay.
+        @it("a GIF comment opens the reader with its image")
+        function _()
+            image = { uri: "pkg:/images/icons/user-200.png", animated: false }
+            comment = { likes: "", publishedTime: "", hearted: false, replies: "", replyRows: [], repliesLoaded: false }
+            m.top.callFunc("TestShowComments")
+            list = m.top.findNode("commentsList")
+            detail = m.top.findNode("commentDetail")
+
+            m.top.callFunc("TestSeedComments", [comment.Append({ author: "@gif", text: "", replyToken: "", image: image })])
+            m.assertTrue(list.comments[0].meta.InStr("GIF") > 0, "the row marks the attachment")
+            list.selected = { index: 0 }
+            m.assertTrue(detail.visible)
+            m.assertEqual(detail.image.uri, image.uri, "the reader receives the image")
+            detail.closed = true
+            m.assertEqual(detail.image, invalid, "Back releases the image")
+            m.top.findNode("autoHide").control = "stop"
+        end function
+
         ' Opening a comment whose replies are not loaded opens the replies screen and starts the fetch: one click.
         @it("the replies screen opens while its replies load")
         function _()
@@ -1413,6 +1433,7 @@ namespace Tests
 
             menu = m.top.findNode("playerMenu")
             m.assertEqual(m.Snap().menuLevel, PlayerOverlayLogic.Level.Subtitles, "the subtitle menu opened")
+            m.assertFalse(menu.headerVisible, "other menus have no channel header")
             m.assertEqual(menu.rows.Count(), 5, "Off + one track + three appearance rows")
 
             menu.selected = { index: 3 } ' background color
@@ -1430,7 +1451,7 @@ namespace Tests
             content = CreateObject("roSGNode", "Node")
             content.addFields({ title: "A video" })
             content.addField("metadata", "assocarray")
-            content.metadata = { title: "A video", author: "@a", authorId: "UCabc" }
+            content.metadata = { title: "A video", author: "@a", authorId: "UCabc", authorThumbnail: "https://avatar", authorSubCountText: "1.2M subscribers" }
             m.top.content = content
 
             m.top.callFunc("TestKey", RemoteKeys.Up, true) ' reveal -> bar tier (default)
@@ -1442,6 +1463,9 @@ namespace Tests
             snap = m.Snap()
             m.assertEqual(snap.menuLevel, PlayerOverlayLogic.Level.Channel, "the channel menu opened")
             m.assertTrue(menu.visible)
+            m.assertTrue(menu.headerVisible, "the menu shows the channel's identity")
+            m.assertEqual(menu.headerAvatarUri, "https://avatar")
+            m.assertEqual(menu.headerSubtitle, "1.2M subscribers")
             m.assertEqual(menu.rows.Count(), 1, "no profile: no subscribe row")
             m.assertEqual(menu.rows[0].value, "channel")
 

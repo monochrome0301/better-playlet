@@ -782,6 +782,13 @@ function SetMenuLevel(level as string) as void
         m.playerMenu.title = CurrentChannelName()
         m.menuRows = PlayerOverlayLogic.ChannelRows(CurrentProfile() <> invalid, m.channelSubscribed)
     end if
+    if level = PlayerOverlayLogic.Level.Channel
+        m.playerMenu.headerAvatarUri = PlayerOverlayLogic.ChannelAvatarUri(ContentMetadata())
+        m.playerMenu.headerSubtitle = CurrentChannelSubscriberText()
+        m.playerMenu.headerVisible = true
+    else
+        m.playerMenu.headerVisible = false
+    end if
     m.playerMenu.rows = m.menuRows
     m.playerMenu.focusIndex = 0
     ' the level is state the key router reads, so it is set last: a failure while building the rows must leave
@@ -1280,6 +1287,7 @@ function CommentRowData(comment as object) as object
         replyToken: ValidString(comment.replyContinuation)
         replyRows: []
         repliesLoaded: false
+        image: comment.image
     }
 end function
 
@@ -1360,7 +1368,7 @@ function OnCommentsSelected() as void
         if IsAssociativeArray(comment) and PlayerOverlayLogic.CommentHasReplies(comment)
             OpenCommentReplies(row.commentIndex)
         else
-            OpenCommentReader(row.author, row.meta, row.text)
+            OpenCommentReader(row.author, row.meta, row.text, row.image)
         end if
     end if
 end function
@@ -1402,6 +1410,7 @@ function ShowCommentReplies(commentIndex as integer) as void
         meta: PlayerOverlayLogic.CommentMeta(comment)
         text: ValidString(comment.text)
         indent: 0
+        image: comment.image
     }]
     for each reply in ValidArray(comment.replyRows)
         rows.Push({
@@ -1409,6 +1418,7 @@ function ShowCommentReplies(commentIndex as integer) as void
             meta: PlayerOverlayLogic.CommentMeta(reply)
             text: ValidString(reply.text)
             indent: 1
+            image: reply.image
         })
     end for
     m.commentReplies.comments = rows
@@ -1422,14 +1432,16 @@ function OnCommentRepliesSelected() as void
         return
     end if
     row = rows[index]
-    OpenCommentReader(row.author, row.meta, row.text)
+    OpenCommentReader(row.author, row.meta, row.text, row.image)
 end function
 
 ' The maximized reader: one comment's (or reply's) full text. It is the topmost layer, so whichever screen
 ' opened it goes away while it is up (constant translucency, nothing bleeding through).
-function OpenCommentReader(author as string, meta as string, text as string) as void
+function OpenCommentReader(author as string, meta as string, text as string, image = invalid as object) as void
     m.commentDetail.author = author
     m.commentDetail.meta = meta
+    ' the image goes first: the reader narrows the text pages when there is one.
+    m.commentDetail.image = image
     m.commentDetail.text = text
     m.commentDetail.visible = true
     NodeSetFocus(m.commentDetail, true)
@@ -1444,6 +1456,8 @@ function CloseCommentDetail() as void
     ' focus leaves the overlay before it is hidden: hiding the focused node can strand the scene's focus.
     TakeFocusBackFrom(m.commentDetail)
     m.commentDetail.visible = false
+    ' release the decoded animation while the reader is not showing.
+    m.commentDetail.image = invalid
     ' restore exactly the layer the reader covered: the replies screen when it came from there, else the list.
     if m.commentRepliesComment >= 0
         m.commentReplies.visible = true
@@ -1884,6 +1898,17 @@ function CurrentChannelName() as string
     return name
 end function
 
+' The channel menu's subscriber line: Innertube's watch page supplies it beside the owner; Invidious's video
+' metadata carries its own subCountText. Either may be missing, which just hides the line.
+function CurrentChannelSubscriberText() as string
+    metadata = ValidAssociativeArray(ContentMetadata())
+    text = ValidString(metadata.authorSubCountText)
+    if text = ""
+        text = ValidString(metadata.subCountText)
+    end if
+    return text
+end function
+
 function CurrentProfile() as object
     if m.profilesService = invalid
         return invalid
@@ -1949,8 +1974,8 @@ function ToggleChannelSubscription(channelId as string) as void
     })
 end function
 
-' OK on a description link: a video replaces what plays now (the queue starts it); a channel opens above the
-' queue and the player closes, so it is not left playing behind the channel.
+' OK on a description link: a video replaces what plays now (the queue starts it); a channel opens above
+' the queue and the ChannelView pauses/minimizes the player, so no audio plays behind it.
 function OnDetailsLinkSelected() as void
     if not m.videoDetails.visible
         return
@@ -1969,6 +1994,9 @@ function OnDetailsLinkSelected() as void
         return
     end if
     if ValidString(link.kind) = "channel"
+        ' close the details overlay first: left visible, its overlay-open state would swallow every key
+        ' in the player after returning from the channel.
+        CloseDetails()
         OpenLinkedChannel(ValidString(link.id))
     else
         PlayLinkedVideo(ValidString(link.id), ValidString(link.label))
@@ -2026,9 +2054,6 @@ function OnLinkedChannelLoaded() as void
     end if
     ChannelUtils.Open(channel, m.appController, true)
     MinimizeReset()
-    if m.videoQueue <> invalid and VideoQueueUtils.IsVideoPlayerFullScreen(m.videoQueue)
-        VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
-    end if
 end function
 
 '===============================================================================

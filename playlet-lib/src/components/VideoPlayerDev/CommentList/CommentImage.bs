@@ -1,0 +1,140 @@
+import "pkg:/source/utils/Types.bs"
+
+function Init()
+    m.errorLabel = m.top.findNode("errorLabel")
+    m.imageNode = invalid
+    m.imageAnimated = false
+    m.imageUri = ""
+end function
+
+function OnImageSet() as void
+    image = m.top.image
+    uri = ""
+    if IsAssociativeArray(image)
+        uri = ValidString(image.uri)
+    end if
+
+    ' MarkupList recycles its rows; the same URL on a recycled cell should not restart the download.
+    if uri <> "" and uri = m.imageUri and m.imageNode <> invalid
+        m.errorLabel.visible = false
+        OnActiveSet()
+        return
+    end if
+
+    ClearImageNode()
+    m.imageUri = ""
+    m.errorLabel.visible = false
+    if uri = ""
+        return
+    end if
+    m.imageUri = uri
+    m.errorLabel.width = m.top.imageWidth
+    m.errorLabel.height = m.top.imageHeight
+
+    if ValidBool(image.animated)
+        ' The bundled Static Analysis data predates the AnimatedImage node; the fallback below covers devices
+        ' that do not know it either.
+        'bs:disable-next-line: 1128
+        node = CreateObject("roSGNode", "AnimatedImage")
+        if node <> invalid
+            m.imageAnimated = true
+            node.width = m.top.imageWidth
+            node.height = m.top.imageHeight
+            node.loadWidth = m.top.imageWidth
+            node.loadHeight = m.top.imageHeight
+            node.loadDisplayMode = "scaleToFit"
+            node.mimeType = "video/webp"
+            node.ObserveField("state", FuncName(OnAnimatedImageState))
+            node.uri = uri
+            node.control = OnActiveControl()
+            m.imageNode = node
+            m.top.appendChild(node)
+            return
+        end if
+    end if
+
+    ShowPoster(image)
+end function
+
+function ShowPoster(image as object) as void
+    node = CreateObject("roSGNode", "Poster")
+    if node = invalid
+        return
+    end if
+    m.imageAnimated = false
+    node.width = m.top.imageWidth
+    node.height = m.top.imageHeight
+    node.loadWidth = m.top.imageWidth
+    node.loadHeight = m.top.imageHeight
+    node.loadDisplayMode = "scaleToFit"
+    node.ObserveField("loadStatus", FuncName(OnImageLoadStatus))
+    node.uri = ValidString(image.uri)
+    m.imageNode = node
+    m.top.appendChild(node)
+end function
+
+function OnActiveSet() as void
+    if m.imageNode = invalid or not m.imageAnimated
+        return
+    end if
+    m.imageNode.control = OnActiveControl()
+end function
+
+function OnActiveControl() as string
+    if m.top.active
+        return "loop"
+    end if
+    return "pause"
+end function
+
+function ClearImageNode() as void
+    if m.imageNode <> invalid
+        if m.imageAnimated
+            m.imageNode.control = "pause"
+            m.imageNode.UnobserveField("state")
+        else
+            m.imageNode.UnobserveField("loadStatus")
+        end if
+        m.imageNode.uri = ""
+        m.top.removeChild(m.imageNode)
+        m.imageNode = invalid
+    end if
+    m.imageAnimated = false
+end function
+
+' A device without AnimatedImage support often reports the failure asynchronously; fall back to the still frame.
+function OnAnimatedImageState() as void
+    if m.imageNode = invalid or not m.imageAnimated
+        return
+    end if
+    if m.imageNode.state = "error"
+        ClearImageNode()
+        m.imageUri = ValidString(m.top.image.uri)
+        ShowPoster(m.top.image)
+    end if
+end function
+
+function OnImageLoadStatus() as void
+    if m.imageNode = invalid
+        return
+    end if
+    if m.imageNode.loadStatus = "failed"
+        m.errorLabel.text = ImageErrorText()
+        m.errorLabel.visible = true
+        ClearImageNode()
+        m.imageUri = ""
+    end if
+end function
+
+' Prefer YouTube's "GIF unavailable"; fall back to its device-support note. Both are already localized.
+function ImageErrorText() as string
+    image = ValidAssociativeArray(m.top.image)
+    text = ValidString(image.unavailableText)
+    if text = ""
+        text = ValidString(image.unsupportedText)
+    end if
+    if text = ""
+        text = "GIF"
+    end if
+    return text
+end function

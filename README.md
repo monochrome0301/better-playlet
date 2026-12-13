@@ -25,7 +25,7 @@
 
 ## What is Better-Playlet
 
-It is a fork of **[Playlet](https://github.com/iBicha/playlet)** made with vibecoding (because I don't know how to program :C) and created with the interface and comfort in mind. It includes YouTube comments (GIF compatibility in comments is a work in progress) and the user interface has been rebuilt from scratch (the interface overhaul is a work in progress, but Roku TV programming languages have quite a few limitations in many things, so it's going to take a long time). It is made to have everything a regular YouTube client has: descriptions, dislikes ([Return YouTube Dislike](https://returnyoutubedislike.com/)), and many other things that in Playlet are a bit hard to enjoy in all their splendor.
+It is a fork of **[Playlet](https://github.com/iBicha/playlet)** made with vibecoding (because I don't know how to program :C) and created with the interface and comfort in mind. It includes YouTube comments, including animated GIFs, and the user interface has been rebuilt from scratch (the interface overhaul is a work in progress, but Roku TV programming languages have quite a few limitations in many things, so it's going to take a long time). It is made to have everything a regular YouTube client has: descriptions, dislikes ([Return YouTube Dislike](https://returnyoutubedislike.com/)), and many other things that in Playlet are a bit hard to enjoy in all their splendor.
 
 ## Screenshots
 
@@ -48,7 +48,7 @@ Installing Better-Playlet is only available via **sideload** ([how to install Pl
 - 🙋 User accounts (compatible with YouTube and Invidious accounts)
 - ⚔️ [SponsorBlock](https://sponsor.ajay.app/) integration (skips unwanted sections of videos)
 - 👎 See YouTube video dislikes with [Return YouTube Dislike](https://returnyoutubedislike.com/) (exclusive Better-Playlet feature)
-- 💬 See comments and comment replies (exclusive Better-Playlet feature)
+- 💬 See comments, comment replies and animated GIFs (exclusive Better-Playlet feature)
 - 📄 See video descriptions and access other videos and channels from them (exclusive Better-Playlet feature)
 - 📱 Browse, search, and cast from your phone using the YouTube app
 - 🔮 Picture-in-picture mode

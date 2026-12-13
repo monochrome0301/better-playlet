@@ -13,6 +13,10 @@ namespace Innertube
     ' commentThreadRenderer.renderingPriority of the creator's pinned comment (language independent).
     const PINNED_RENDERING_PRIORITY = "RENDERING_PRIORITY_PINNED_COMMENT"
 
+    ' commentImageAttachmentViewModel.image.imageFormatHint of an animated attachment. YouTube calls these GIFs but
+    ' serves animated WebP.
+    const IMAGE_FORMAT_ANIMATED_WEBP = "IMAGE_FORMAT_ANIMATED_WEBP"
+
     ' One page of comments: the video's top-level comments (empty continuation resolves the token from the watch
     ' page first) or one comment's replies (the token straight from that comment's thread). sortToken, when set,
     ' is the sort's own reload token and replaces the continuation.
@@ -123,9 +127,11 @@ namespace Innertube
         }
 
         ' Comment bodies live in frameworkUpdates entities, keyed by the commentViewModel on each thread; the
-        ' creator-heart state rides the same batch in a separate toolbar-state entity.
+        ' creator-heart state rides the same batch in a separate toolbar-state entity, and a comment's image/GIF
+        ' lives in a commentSurfaceEntityPayload linked by the view model's commentSurfaceKey.
         entities = ParseCommentEntities(payload)
         toolbarStates = ParseToolbarStates(payload)
+        surfaces = ParseCommentSurfaces(payload)
 
         items = []
         commands = payload.onResponseReceivedEndpoints
@@ -162,7 +168,7 @@ namespace Innertube
                 thread = item
             end if
             if IsAssociativeArray(thread)
-                comment = ParseCommentThread(thread, entities, toolbarStates)
+                comment = ParseCommentThread(thread, entities, toolbarStates, surfaces)
                 if comment <> invalid
                     result.comments.Push(comment)
                 end if
@@ -235,6 +241,11 @@ namespace Innertube
         return ParseEntities(payload, "commentEntityPayload")
     end function
 
+    ' The surface entities carry the comment's image/GIF attachment, keyed by the thread's commentSurfaceKey.
+    function ParseCommentSurfaces(payload as object) as object
+        return ParseEntities(payload, "commentSurfaceEntityPayload")
+    end function
+
     ' The toolbar-state entities (heartState / likeState), keyed by the thread's toolbarStateKey.
     function ParseToolbarStates(payload as object) as object
         return ParseEntities(payload, "engagementToolbarStateEntityPayload")
@@ -258,7 +269,7 @@ namespace Innertube
         return entities
     end function
 
-    function ParseCommentThread(thread as object, entities as object, toolbarStates as object) as dynamic
+    function ParseCommentThread(thread as object, entities as object, toolbarStates as object, surfaces as object) as dynamic
         viewModel = ObjectUtils.Dig(thread, ["commentViewModel", "commentViewModel"])
         if not IsAssociativeArray(viewModel)
             viewModel = ObjectUtils.Dig(thread, ["commentViewModel"])
@@ -278,6 +289,7 @@ namespace Innertube
                     hearted: ToolbarHearted(toolbar, toolbarStates[ValidString(viewModel.toolbarStateKey)])
                     pinned: CommentPinned(thread, viewModel)
                     replyContinuation: FindRepliesContinuation(thread)
+                    image: ParseCommentImage(surfaces[ValidString(viewModel.commentSurfaceKey)])
                 }
             end if
         end if
@@ -297,6 +309,57 @@ namespace Innertube
             hearted: ClassicHearted(renderer)
             pinned: CommentPinned(thread, invalid)
             replyContinuation: FindRepliesContinuation(thread)
+            image: invalid
+        }
+    end function
+
+    ' The comment's attached image or animated GIF: the first (and only) source is a signed i.ytimg.com WebP URL
+    ' that expires, so a stale comment list can fail to load it. invalid when the comment carries no attachment.
+    function ParseCommentImage(surface as dynamic) as dynamic
+        attachment = ObjectUtils.Dig(surface, ["imageAttachmentViewModel", "commentImageAttachmentViewModel"])
+        if not IsAssociativeArray(attachment)
+            return invalid
+        end if
+
+        sources = ObjectUtils.Dig(attachment, ["image", "sources"])
+        if not IsArray(sources)
+            return invalid
+        end if
+
+        uri = ""
+        sourceWidth = 0
+        sourceHeight = 0
+        for each source in sources
+            if not IsAssociativeArray(source) or ValidString(source.url) = ""
+                continue for
+            end if
+            uri = ValidString(source.url)
+            sourceWidth = ValidInt(source.width)
+            sourceHeight = ValidInt(source.height)
+        end for
+        if uri = ""
+            return invalid
+        end if
+        if uri.StartsWith("//")
+            uri = "https:" + uri
+        end if
+
+        width = ValidInt(attachment.width)
+        height = ValidInt(attachment.height)
+        if width = 0
+            width = sourceWidth
+        end if
+        if height = 0
+            height = sourceHeight
+        end if
+
+        return {
+            uri: uri
+            width: width
+            height: height
+            animated: ValidString(ObjectUtils.Dig(attachment, ["image", "imageFormatHint"])) = IMAGE_FORMAT_ANIMATED_WEBP
+            unsupportedText: ValidString(attachment.unsupportedText)
+            unavailableText: ValidString(attachment.unavailableText)
         }
     end function
 

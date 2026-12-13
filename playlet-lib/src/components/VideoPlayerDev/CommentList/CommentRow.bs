@@ -1,25 +1,81 @@
 import "pkg:/source/utils/Types.bs"
 
+function Init()
+    m.imageArea = m.top.findNode("imageArea")
+    m.commentImage = m.top.findNode("commentImage")
+    m.itemContentNode = invalid
+    m.top.ObserveField("visible", FuncName(OnRowVisibleChange))
+end function
+
 function OnContentSet() as void
     content = m.top.itemContent
     if content = invalid
         return
     end if
+    ' the same cell is recycled with a new comment; do not leave the old row's observer behind.
+    if m.itemContentNode <> invalid
+        m.itemContentNode.UnobserveField("active")
+    end if
+    m.itemContentNode = content
+    content.ObserveField("active", FuncName(UpdateImageActive))
     ' replies are indented one step so they read as their comment's children.
     indent = ValidInt(content.indent) * 32
+    image = content.image
+    hasImage = IsAssociativeArray(image) and ValidString(image.uri) <> ""
+    imageWidth = 0
+    if hasImage
+        imageWidth = 184 + 16
+    end if
+
     author = m.top.findNode("authorLabel")
     meta = m.top.findNode("metaLabel")
     text = m.top.findNode("textLabel")
+    pin = m.top.findNode("pinLabel")
+    textWidth = 920 - imageWidth
+    authorWidth = 760 - imageWidth
+    metaWidth = 760 - imageWidth
+    if hasImage
+        authorWidth = 680
+        metaWidth = 728
+        pin.translation = [704, 6]
+    else
+        pin.translation = [896, 6]
+    end if
+
     author.translation = [16 + indent, 6]
     meta.translation = [16 + indent, 34]
     text.translation = [16 + indent, 58]
-    text.width = 920 - indent
+    author.width = authorWidth - indent
+    meta.width = metaWidth - indent
+    text.width = textWidth - indent
     author.rawText = ValidString(content.author)
     meta.text = ValidString(content.meta)
     text.rawText = ValidString(content.text)
-    m.top.findNode("pinLabel").rawText = "📌"
-    m.top.findNode("pinLabel").visible = ValidBool(content.pinned)
+    pin.rawText = "📌"
+    pin.visible = ValidBool(content.pinned)
+    m.imageArea.visible = hasImage
+    if m.commentImage <> invalid
+        m.commentImage.image = image
+    end if
+    UpdateImageActive()
     Repaint()
+end function
+
+' MarkupList recycles cells and hides the ones outside the viewport; only an on-screen GIF should decode. The
+' list mirrors the overlay's own visibility onto each row's content, so a closed overlay stops them too.
+function OnRowVisibleChange() as void
+    UpdateImageActive()
+end function
+
+function UpdateImageActive() as void
+    if m.commentImage = invalid
+        return
+    end if
+    active = m.top.visible and m.imageArea.visible
+    if m.itemContentNode <> invalid
+        active = active and ValidBool(m.itemContentNode.active)
+    end if
+    m.commentImage.active = active
 end function
 
 ' The focused row sits on the list's light focus highlight, so its labels flip to dark to stay readable.

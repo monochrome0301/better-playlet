@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Animated GIFs in the player's comments: each comment's attached GIF shows in the comment row and in the maximized reader, and plays while it is on screen. On devices without `AnimatedImage` support the first frame is shown instead, and if the image cannot be displayed at all, YouTube's own message explains why
+
 ## [0.48.11] - 2026-11-21
 
 ### Added

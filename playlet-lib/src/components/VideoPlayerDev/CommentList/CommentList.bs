@@ -8,6 +8,8 @@ function Init()
     m.list.ObserveField("itemSelected", FuncName(OnItemSelected))
     m.stickTimer = m.top.findNode("stickTimer")
     m.stickTimer.ObserveField("fire", FuncName(OnStickTimerFire))
+    m.rowItems = []
+    m.top.ObserveField("visible", FuncName(OnVisibilityChange))
     OnStatusSet()
 end function
 
@@ -19,6 +21,7 @@ end function
 function OnCommentsSet() as void
     content = CreateObject("roSGNode", "ContentNode")
     comments = m.top.comments
+    m.rowItems = []
     if IsArray(comments)
         for each comment in comments
             if not IsAssociativeArray(comment)
@@ -31,7 +34,10 @@ function OnCommentsSet() as void
                 text: ValidString(comment.text)
                 indent: ValidInt(comment.indent)
                 pinned: ValidBool(comment.pinned)
+                image: ValidAssociativeArray(comment.image)
+                active: m.top.visible
             })
+            m.rowItems.Push(item)
         end for
     end if
     m.list.content = content
@@ -46,6 +52,13 @@ function OnCommentsSet() as void
     else if content.getChildCount() > 0
         m.list.jumpToItem = 0
     end if
+end function
+
+' The overlay is hidden while the player, the replies screen, or the reader covers it; stop the row GIFs with it.
+function OnVisibilityChange() as void
+    for each item in m.rowItems
+        item.active = m.top.visible
+    end for
 end function
 
 function OnStickTimerFire() as void

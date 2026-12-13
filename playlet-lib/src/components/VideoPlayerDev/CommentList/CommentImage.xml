@@ -1,0 +1,15 @@
+<component name="CommentImage" extends="Group">
+    <!-- One comment image/GIF, shared by the list rows and the maximized reader. The node is created from
+         BrightScript because AnimatedImage does not exist on older Roku OS versions: animated WebP loops while
+         `active`, a Poster shows its first frame as the fallback, and YouTube's own text explains a failure. -->
+    <interface>
+        <field id="image" type="assocarray" onChange="OnImageSet" />
+        <field id="active" type="boolean" value="false" onChange="OnActiveSet" />
+        <field id="imageWidth" type="float" value="184" />
+        <field id="imageHeight" type="float" value="100" />
+    </interface>
+    <children>
+        <Label id="errorLabel" width="184" height="100" font="font:SmallestSystemFont"
+            color="0xBBBBBBFF" wrap="true" horizAlign="center" vertAlign="center" visible="false" />
+    </children>
+</component>

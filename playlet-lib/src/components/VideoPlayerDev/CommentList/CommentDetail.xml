@@ -8,6 +8,7 @@
         <field id="author" type="string" onChange="OnAuthorSet" />
         <field id="meta" type="string" alias="metaLabel.text" />
         <field id="text" type="string" onChange="OnTextSet" />
+        <field id="image" type="assocarray" onChange="OnImageSet" />
         <field id="closed" type="boolean" alwaysNotify="true" />
     </interface>
     <children>
@@ -21,5 +22,10 @@
         <MarkupList id="pages" translation="[80,164]" width="1120" height="470" itemSize="[1120,470]"
             itemComponentName="CommentDetailPage" numRows="1" vertFocusAnimationStyle="floatingFocus"
             drawFocusFeedback="false" />
+        <!-- The comment's image/GIF sits beside the text, so both stay readable. CommentImage handles the
+             AnimatedImage/Poster fallback and shows YouTube's own text when the image cannot load. -->
+        <Group id="imageArea" translation="[720,164]" width="480" height="470" visible="false">
+            <CommentImage id="commentImage" imageWidth="480" imageHeight="470" />
+        </Group>
     </children>
 </component>

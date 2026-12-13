@@ -3,12 +3,18 @@ import "pkg:/source/utils/RemoteKeys.bs"
 import "pkg:/source/utils/Types.bs"
 
 ' ~how much text one page holds: the reader shows about twenty 1120px-wide lines; the split errs short so a
-' page never overflows its row.
+' page never overflows its row. With the image column beside it, the page is narrower, so fewer characters fit.
 const PAGE_CHARS = 1500
+const PAGE_CHARS_WITH_IMAGE = 800
+const PAGE_WIDTH = 1120
+const PAGE_WIDTH_WITH_IMAGE = 600
 
 function Init()
     m.top.focusable = true
     m.pages = m.top.findNode("pages")
+    m.imageArea = m.top.findNode("imageArea")
+    m.commentImage = m.top.findNode("commentImage")
+    m.top.ObserveField("visible", FuncName(OnReaderVisibleChange))
     OnAuthorSet()
 end function
 
@@ -26,6 +32,44 @@ function OnFocusChange() as void
     end if
 end function
 
+' The image takes a right-hand column and narrows the text; without one the text keeps the full width.
+function ApplyLayout() as void
+    width = PageTextWidth()
+    if m.pages <> invalid
+        m.pages.width = width
+        m.pages.itemSize = [width, 470]
+    end if
+    if m.imageArea <> invalid
+        m.imageArea.visible = HasImage()
+    end if
+end function
+
+function HasImage() as boolean
+    return IsAssociativeArray(m.top.image) and ValidString(m.top.image.uri) <> ""
+end function
+
+function PageTextWidth() as integer
+    if HasImage()
+        return PAGE_WIDTH_WITH_IMAGE
+    end if
+    return PAGE_WIDTH
+end function
+
+function OnImageSet() as void
+    ApplyLayout()
+    if m.commentImage <> invalid
+        m.commentImage.image = m.top.image
+        m.commentImage.active = m.top.visible
+    end if
+end function
+
+' The reader is hidden while its layer is covered or closed; pause the animation instead of decoding offscreen.
+function OnReaderVisibleChange() as void
+    if m.commentImage <> invalid
+        m.commentImage.active = m.top.visible
+    end if
+end function
+
 ' The full comment split into screen-sized pages. Pure string math — no text measurement: each page takes
 ' PAGE_CHARS characters, backed up to the nearest space/newline (never below PAGE_FLOOR, so pages stay big)
 ' so it does not end mid-word unless a single word is huge.
@@ -33,14 +77,19 @@ function OnTextSet() as void
     if m.pages = invalid
         return
     end if
+    ApplyLayout()
     text = ValidString(m.top.text)
+    pageChars = PAGE_CHARS
+    if HasImage()
+        pageChars = PAGE_CHARS_WITH_IMAGE
+    end if
     content = CreateObject("roSGNode", "ContentNode")
     index = 1
     while index <= text.Len()
-        chunk = text.Mid(index - 1, PAGE_CHARS)
-        if index + PAGE_CHARS <= text.Len()
+        chunk = text.Mid(index - 1, pageChars)
+        if index + pageChars <= text.Len()
             cut = 0
-            for i = PAGE_CHARS - 1 to 200 step -1
+            for i = pageChars - 1 to 200 step -1
                 separator = chunk.Mid(i - 1, 1)
                 if separator = " " or separator = Chr(10)
                     cut = i
@@ -52,7 +101,10 @@ function OnTextSet() as void
             end if
         end if
         page = content.createChild("ContentNode")
-        page.addFields({ text: chunk })
+        page.addFields({
+            text: chunk
+            textWidth: PageTextWidth()
+        })
         index = index + chunk.Len()
     end while
     m.pages.content = content

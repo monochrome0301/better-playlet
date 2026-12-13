@@ -15,5 +15,9 @@
             font="font:SmallestSystemFont" color="0xAAAAAAFF" />
         <EmojiLabel id="textLabel" translation="[16,58]" width="920" height="50"
             baseFont="font:SmallestSystemFont" baseSize="18" color="0xDDDDDDFF" wrap="true" maxLines="3" />
+        <!-- Played while the row is on screen; CommentImage falls back to a still frame on old devices. -->
+        <Group id="imageArea" translation="[760,8]" width="184" height="100" visible="false">
+            <CommentImage id="commentImage" imageWidth="184" imageHeight="100" />
+        </Group>
     </children>
 </component>
