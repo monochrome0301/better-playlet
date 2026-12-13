@@ -93,6 +93,7 @@ namespace Tests
                     videoOwnerRenderer: {
                         navigationEndpoint: { browseEndpoint: { browseId: "UCowner" } }
                         thumbnail: { thumbnails: [{ url: "https://small" }, { url: "https://big" }] }
+                        subscriberCountText: { simpleText: "1.2M subscribers" }
                     }
                 }
             }
@@ -100,6 +101,7 @@ namespace Tests
             Innertube.AddVideoDetailsFromNextResponse(m.Payload(invalid, secondary), parsed)
             m.assertEqual(parsed.authorId, "UCowner")
             m.assertEqual(parsed.authorThumbnail, "https://big")
+            m.assertEqual(parsed.authorSubCountText, "1.2M subscribers")
 
             ' a player response that already knows the channel keeps its id
             fromPlayer = { authorId: "UCplayer" }

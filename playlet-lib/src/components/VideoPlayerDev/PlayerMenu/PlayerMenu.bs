@@ -5,7 +5,33 @@ import "pkg:/source/utils/Types.bs"
 function Init()
     m.top.focusable = true
     m.list = m.top.findNode("optionsList")
+    m.panel = m.top.findNode("panel")
+    m.header = m.top.findNode("header")
+    m.avatar = m.top.findNode("headerAvatar")
+    m.subCountLabel = m.top.findNode("subCountLabel")
     m.list.ObserveField("itemSelected", FuncName(OnItemSelected))
+    ApplyHeader()
+end function
+
+' The channel menu's avatar + subscriber count, and the list/panel shift that makes room for them.
+function OnHeaderChanged() as void
+    ApplyHeader()
+end function
+
+function ApplyHeader() as void
+    if m.header = invalid
+        return
+    end if
+    m.header.visible = m.top.headerVisible
+    m.avatar.uri = m.top.headerAvatarUri
+    m.subCountLabel.text = m.top.headerSubtitle
+    if m.top.headerVisible
+        m.list.translation = [360, 254]
+        m.panel.height = 554
+    else
+        m.list.translation = [360, 200]
+        m.panel.height = 500
+    end if
 end function
 
 function OnFocusChange() as void

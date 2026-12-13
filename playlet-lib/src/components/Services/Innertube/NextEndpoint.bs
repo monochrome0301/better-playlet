@@ -238,6 +238,10 @@ namespace Innertube
                     if StringUtils.IsNullOrEmpty(parsedResponse.authorId)
                         parsedResponse["authorId"] = ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"])
                     end if
+                    subCountText = ParseText(owner["subscriberCountText"])
+                    if subCountText <> ""
+                        parsedResponse["authorSubCountText"] = subCountText
+                    end if
                     thumbnails = ObjectUtils.Dig(owner, ["thumbnail", "thumbnails"])
                     if IsArray(thumbnails)
                         for each thumbnail in thumbnails

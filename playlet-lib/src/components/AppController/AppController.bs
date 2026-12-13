@@ -14,6 +14,30 @@ function Init()
     m.firstScreenCalled = false
 end function
 
+' Close the top pushed screen (the channel over a fullscreen video) and give the remote back to the
+' video player, synchronously in the Back handler: pop without the stack's focus handoff (AppRoot would
+' forward that to the NavBar behind the fullscreen video), show the container again, focus the player,
+' then resume only if the channel paused it. No PiP and no resize: the player was only paused, and its
+' container hidden while the channel covered the screen (Stack renders under VideoContainer).
+' Deferred (timer) restores froze the app: the dispose-before-pop window stranded focus on the channel's
+' disposed row list and the second timer stage never ran, leaving a paused frame over the channel with
+' dead keys. Pop-then-focus in one call stack cannot strand focus: the removal completes before focus set.
+function PopScreenToVideoPlayer(player as object, wasPaused = false as boolean) as void
+    PopScreenNoFocus(invalid)
+    if m.top.videoContainer <> invalid
+        m.top.videoContainer.visible = true
+    end if
+    if player = invalid
+        FocusTopScreen(invalid)
+        return
+    end if
+    LogInfo("PopScreenToVideoPlayer: restoring player, wasPaused=", wasPaused)
+    NodeSetFocus(player, true)
+    if wasPaused and (player.state = "paused" or player.state = "playing" or player.state = "buffering")
+        player.control = "resume"
+    end if
+end function
+
 function OnNodeReady()
     InitializeLongPress(["options"])
     NodeSetFocus(m.top.root, true)
@@ -29,6 +53,16 @@ function PopScreen(_unused as dynamic)
     if childCount > 1
         m.stack.removeChildIndex(childCount - 1)
         FocusTopScreen(invalid)
+    end if
+end function
+
+' Pop without handing focus to the screen below: the caller restores focus itself (a video player is not a
+' stack screen). PopScreen's handoff lands on AppRoot, which forwards it to the NavBar behind a fullscreen
+' video and leaves the remote there — the video keeps playing but no key reaches it.
+function PopScreenNoFocus(_unused as dynamic)
+    childCount = m.stack.getChildCount()
+    if childCount > 1
+        m.stack.removeChildIndex(childCount - 1)
     end if
 end function
 

@@ -1,0 +1,33 @@
+' PlayerMenu @SGNode suite — the channel header (avatar + subscriber count) and the room it makes for itself.
+
+namespace Tests
+
+    @SGNode("PlayerMenu")
+    @suite
+    class PlayerMenuTests extends Rooibos.BaseTestSuite
+
+        @describe("channel header")
+
+        @it("hidden by default: the list keeps its resting place and panel size")
+        function _()
+            m.top.headerVisible = false
+            m.assertFalse(m.top.findNode("header").visible)
+            m.assertEqual(m.top.findNode("optionsList").translation[1], 200.0)
+            m.assertEqual(m.top.findNode("panel").height, 500)
+        end function
+
+        @it("shows the channel avatar and subscriber count, moving the list down")
+        function _()
+            m.top.headerAvatarUri = "https://avatar"
+            m.top.headerSubtitle = "1.2M subscribers"
+            m.top.headerVisible = true
+            m.assertTrue(m.top.findNode("header").visible)
+            m.assertEqual(m.top.findNode("headerAvatar").uri, "https://avatar")
+            m.assertEqual(m.top.findNode("subCountLabel").text, "1.2M subscribers")
+            m.assertEqual(m.top.findNode("optionsList").translation[1], 254.0)
+            m.assertEqual(m.top.findNode("panel").height, 554)
+        end function
+
+    end class
+
+end namespace

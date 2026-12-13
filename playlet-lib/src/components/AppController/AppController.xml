@@ -4,11 +4,14 @@
         <field id="root" type="node" />
         <field id="stack" type="node" />
         <field id="videoQueue" type="node" />
+        <field id="videoContainer" type="node" />
         <function name="PushScreen" />
         <function name="PopScreen" />
+        <function name="PopScreenNoFocus" />
         <function name="FocusTopScreen" />
         <function name="HideRootScreen" />
         <function name="ShowRootScreen" />
         <function name="GetRootScreen" />
+        <function name="PopScreenToVideoPlayer" />
     </interface>
 </component>

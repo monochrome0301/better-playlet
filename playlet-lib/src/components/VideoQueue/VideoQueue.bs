@@ -376,6 +376,8 @@ function CreateVideoPlayer() as object
     #end if
 
     container = m.top.videoContainer
+    ' a channel can hide the whole container while it covers the screen; a new player must be visible.
+    container.visible = true
     videoPlayer = container.createChild(playerComponent)
     if videoPlayer = invalid
         LogError("createChild returned invalid for", playerComponent, "- cannot start playback")

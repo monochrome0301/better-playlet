@@ -1,0 +1,71 @@
+' AppController @SGNode suite — the channel -> video-player return (Back from a channel opened over a
+' fullscreen video). Regression for the return freeze: the restore must pop the channel, show the video
+' container, focus the still-live player and resume it only when the channel paused it — synchronously,
+' so no timer stage can strand focus on the disposed channel.
+
+namespace Tests
+
+    @SGNode("AppController")
+    @suite
+    class AppControllerTests extends Rooibos.BaseTestSuite
+
+        ' Stack [rootScreen, channelScreen] + hidden container holding the (paused) player, wired onto
+        ' the controller the way MainScene binds them. Returns the fakes for assertions.
+        function SetupRestore(playerState as string) as object
+            stack = CreateObject("roSGNode", "Group")
+            rootScreen = stack.createChild("Group")
+            stack.createChild("Group")
+
+            container = CreateObject("roSGNode", "Group")
+            container.visible = false
+            player = container.createChild("Group")
+            player.addFields({ state: playerState, control: "none" })
+
+            m.top.appendChild(stack)
+            m.top.appendChild(container)
+            m.top.stack = stack
+            m.top.videoContainer = container
+            m.top.callFunc("BindNode")
+
+            return { stack: stack, rootScreen: rootScreen, container: container, player: player }
+        end function
+
+        @describe("channel return to video player")
+
+        @it("pops the channel, shows the container, focuses the player and resumes it when paused")
+        function _()
+            setup = m.SetupRestore("paused")
+
+            m.top.callFunc("PopScreenToVideoPlayer", setup.player, true)
+
+            m.assertEqual(setup.stack.getChildCount(), 1, "the channel screen was popped, the root kept")
+            m.assertTrue(setup.stack.getChild(0).isSameNode(setup.rootScreen), "the remaining screen is the root")
+            m.assertTrue(setup.container.visible, "the video container is visible again")
+            m.assertTrue(setup.player.hasFocus(), "the remote is back on the player")
+            m.assertEqual(setup.player.control, "resume", "playback resumes")
+        end function
+
+        @it("does not resume a player the channel never paused (user-paused stays paused)")
+        function _()
+            setup = m.SetupRestore("paused")
+
+            m.top.callFunc("PopScreenToVideoPlayer", setup.player, false)
+
+            m.assertEqual(setup.player.control, "none", "no resume written")
+            m.assertTrue(setup.player.hasFocus(), "focus still returns to the player")
+        end function
+
+        @it("a repeated restore never pops the root screen")
+        function _()
+            setup = m.SetupRestore("paused")
+
+            m.top.callFunc("PopScreenToVideoPlayer", setup.player, true)
+            m.top.callFunc("PopScreenToVideoPlayer", setup.player, true)
+
+            m.assertEqual(setup.stack.getChildCount(), 1, "only the channel was popped")
+            m.assertTrue(setup.player.hasFocus(), "focus still on the player")
+        end function
+
+    end class
+
+end namespace

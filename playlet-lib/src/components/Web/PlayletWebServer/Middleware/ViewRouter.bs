@@ -39,9 +39,6 @@ namespace Http
             else if not StringUtils.IsNullOrEmpty(authorId)
                 contentNode = InvidiousContent.ToChannelContentNode(invalid, { authorId: authorId })
                 ChannelUtils.Open(contentNode, m.appController, true)
-                if VideoQueueUtils.IsVideoPlayerOpen(m.videoQueue) and VideoQueueUtils.IsVideoPlayerFullScreen(m.videoQueue)
-                    VideoQueueUtils.ToggleVideoPictureInPicture(m.videoQueue)
-                end if
                 response.Default(204, "OK")
             else
                 response.Default(400, "Invalid request")
