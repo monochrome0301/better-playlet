@@ -443,6 +443,12 @@ function OnKeyEvent(key as string, press as boolean) as boolean
                 TogglePlayPause()
             else if key = RemoteKeys.Pause and m.top.state = VideoState.Playing
                 TogglePlayPause()
+            else if key = RemoteKeys.Back
+                ' An overlay normally consumes Back itself; Back reaching the player means the overlay
+                ' lost focus, so dismiss it instead of stranding the user on a dead menu.
+                if m.menuLevel <> PlayerOverlayLogic.Level.None and m.playerMenu.visible
+                    OnMenuClosed()
+                end if
             end if
         end if
         return true
@@ -2051,6 +2057,11 @@ function OnLinkedChannelLoaded() as void
     if m.appController = invalid
         LogError("OnLinkedChannelLoaded: no appController bound; cannot open the channel")
         return
+    end if
+    ' Ensure the menu is closed before the channel covers the player (it may have reopened while loading)
+    ' so returning from the channel shows only the video.
+    if m.menuLevel <> PlayerOverlayLogic.Level.None or m.playerMenu.visible
+        CloseMenu()
     end if
     ChannelUtils.Open(channel, m.appController, true)
     MinimizeReset()

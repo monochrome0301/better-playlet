@@ -60,6 +60,9 @@ function OnRowsSet() as void
                 item.title = validRows[i]
             end if
         end for
+        if m.top.focus = true and not m.list.hasFocus()
+            NodeSetFocus(m.list, true)
+        end if
         return
     end if
 
