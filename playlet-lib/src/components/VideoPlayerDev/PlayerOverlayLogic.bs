@@ -681,6 +681,12 @@ namespace PlayerOverlayLogic
         end if
         publishedTime = ValidString(comment.publishedTime)
         if publishedTime <> ""
+            ' A comment whose only meta is its age reads as a sentence, so its first letter is capitalized. When
+            ' likes or the GIF label come before it, the lower-case "hace …" reads as a continuation instead.
+            hasImage = IsAssociativeArray(comment.image) and ValidString(comment.image.uri) <> ""
+            if likes = "" and not hasImage
+                publishedTime = UCase(publishedTime.Left(1)) + publishedTime.Mid(1)
+            end if
             parts.Push(publishedTime)
         end if
         if ValidBool(comment.hearted)

@@ -441,6 +441,20 @@ namespace Tests
             m.assertEqual(rows[0].likes, "")
         end function
 
+        @it("capitalizes the age when it is all the comment has")
+        function _()
+            rows = PlayerOverlayLogic.CommentRows([m.Comment({ likes: "", publishedTime: "hace 2 días" })], false)
+            m.assertEqual(rows[0].meta, "Hace 2 días")
+        end function
+
+        @it("keeps the age lower-case when likes or a GIF come before it")
+        function _()
+            rows = PlayerOverlayLogic.CommentRows([m.Comment({ likes: "12", publishedTime: "hace 2 días" })], false)
+            m.assertEqual(rows[0].meta, "12 · hace 2 días")
+            rows = PlayerOverlayLogic.CommentRows([m.Comment({ likes: "", publishedTime: "hace 2 días", image: { uri: "https://i.ytimg.com/c_exp/c1/image.webp" } })], false)
+            m.assertEqual(rows[0].meta, "hace 2 días")
+        end function
+
         @it("keeps replies out of the comments list and appends the load-more row")
         function _()
             comments = [
