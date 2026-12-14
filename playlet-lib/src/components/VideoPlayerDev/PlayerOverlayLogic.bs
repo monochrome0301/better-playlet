@@ -24,32 +24,33 @@ namespace PlayerOverlayLogic
         PlaylistPicker = "playlistPicker"
     end enum
 
-    ' [x] marks the active option; fixed width so the labels line up in a LabelList.
+    ' selected drives the menu's native checkbox: an empty box, or a box with a tick when active.
     function Option(title as string, value as string, selected as boolean) as object
-        if selected
-            return { title: "[x] " + title, value: value }
-        end if
-        return { title: "[  ] " + title, value: value }
+        return { title: title, value: value, selected: selected }
     end function
 
-    ' Auto, then every distinct height in the video's adaptive formats, sharpest first.
-    ' Empty when the metadata offers no distinct height (the row is then hidden).
-    function BuildQualityOptions(metadata as object, selectedQuality as string) as object
+    ' Auto, then every distinct height from the video's playable DASH formats, sharpest first.
+    ' Empty when the metadata offers no playable height (the row is then hidden).
+    function BuildQualityOptions(metadata as object, selectedQuality as string, allowHighQuality = invalid as dynamic) as object
         heights = {}
         formats = invalid
+        isPostLiveDvr = false
+        isLive = false
         if IsAssociativeArray(metadata)
             formats = metadata.adaptiveFormats
+            isPostLiveDvr = ValidBool(metadata.isPostLiveDvr)
+            isLive = ValidBool(metadata.liveNow)
         end if
         if IsArray(formats)
-            ' 1440p/2160p exist on YouTube only as AV1/VP9 and the DASH player plays fragmented MP4, so the
-            ' options stop at 1080p on devices without an AV1 decoder (same rule as the settings screen).
-            allowHighQuality = CodecCapabilities.CanDecodeAv1()
+            if allowHighQuality = invalid
+                allowHighQuality = CodecCapabilities.CanDecodeAv1()
+            end if
             for each format in formats
-                if not IsAssociativeArray(format)
+                if not IsPlayableVideoFormat(format, isPostLiveDvr, isLive, allowHighQuality)
                     continue for
                 end if
                 height = FormatHeight(format)
-                if height > 0 and (height <= 1080 or allowHighQuality)
+                if height > 0
                     heights[height.ToStr()] = true
                 end if
             end for
@@ -81,9 +82,59 @@ namespace PlayerOverlayLogic
         return options
     end function
 
-    ' Innertube formats carry height; Invidious sometimes only has "resolution" ("1080p60") or "size"
-    ' ("1920x1080"). Either way, the quality list needs the vertical resolution.
+    ' Matches DashManifest's rules: fragmented MP4 video with a decodable codec (avc1, or av01 when
+    ' supported), a stream URL, supported DRM, and segment metadata (or live/OTF/DVR).
+    function IsPlayableVideoFormat(format as dynamic, isPostLiveDvr as boolean, isLive as boolean, allowAv1 as boolean) as boolean
+        if not IsAssociativeArray(format)
+            return false
+        end if
+        if not IsString(format.url) or format.url = ""
+            return false
+        end if
+        mimeType = ValidString(format.type)
+        if not mimeType.StartsWith("video/mp4")
+            return false
+        end if
+        canDecode = mimeType.InStr("avc1") <> -1 or (mimeType.InStr("av01") <> -1 and allowAv1)
+        if not canDecode
+            return false
+        end if
+
+        isOtf = format.isTypeOTF = true
+        hasInit = IsString(format.init) and format.init <> ""
+        hasIndex = IsString(format.index) and format.index <> ""
+        if not ((hasInit and hasIndex) or isOtf or isPostLiveDvr or isLive)
+            return false
+        end if
+
+        if IsArray(format.drmFamilies) and format.drmFamilies.Count() > 0
+            hasSupportedDrm = false
+            for each drmFamily in format.drmFamilies
+                if drmFamily = "WIDEVINE" or drmFamily = "PLAYREADY"
+                    hasSupportedDrm = true
+                    exit for
+                end if
+            end for
+            if not hasSupportedDrm
+                return false
+            end if
+        end if
+
+        return true
+    end function
+
+    ' Prefer qualityLabel (matches DashManifest.IsVideoFormatIncluded and keeps vertical/ultrawide videos
+    ' like 720x1280 labeled as 720p instead of 1280p), then height, resolution ("1080p60"), or size ("1920x1080").
     function FormatHeight(format as object) as integer
+        qualityLabel = ValidString(format.qualityLabel)
+        pIndex = qualityLabel.InStr("p")
+        if pIndex > 0
+            labelHeight = ValidInt(qualityLabel.Left(pIndex))
+            if labelHeight > 0
+                return labelHeight
+            end if
+        end if
+
         height = ValidInt(format.height)
         if height > 0
             return height
@@ -253,7 +304,7 @@ namespace PlayerOverlayLogic
     ' --- Chapters ---
 
     ' The watch page's chapter list as menu rows: "M:SS title", value = start (ms, stringified like every
-    ' row value). The chapter the cursor sits in carries the [x] mark.
+    ' row value). The chapter the cursor sits in is the checked one.
     function BuildChaptersOptions(chapters as object, cursorMs as integer) as object
         options = []
         if not IsArray(chapters)
@@ -608,13 +659,23 @@ namespace PlayerOverlayLogic
 
     ' --- Comments overlay rows ---
 
-    ' The comment's meta line: likes · age · the creator-heart marker · a GIF marker.
+    ' The comment's like count, or "" when it has none (YouTube can report "0" as well as omit it).
+    function CommentLikes(comment as object) as string
+        if not IsAssociativeArray(comment)
+            return ""
+        end if
+        likes = ValidString(comment.likes).Trim()
+        if likes = "0"
+            return ""
+        end if
+        return likes
+    end function
+
+    ' The comment's meta line: likes · age · the creator-heart marker. The GIF marker and like icon are drawn by
+    ' the row from the image and likes fields.
     function CommentMeta(comment as object) as string
         parts = []
-        if IsAssociativeArray(comment.image)
-            parts.Push("GIF")
-        end if
-        likes = ValidString(comment.likes)
+        likes = CommentLikes(comment)
         if likes <> ""
             parts.Push(likes)
         end if
@@ -680,6 +741,7 @@ namespace PlayerOverlayLogic
             commentIndex: commentIndex
             author: ValidString(comment.author)
             meta: meta
+            likes: CommentLikes(comment)
             text: ValidString(comment.text)
             indent: indent
             long: long

@@ -1,8 +1,20 @@
 import "pkg:/source/utils/Types.bs"
 
+const LIKE_ICON_SHIFT = 26
+const GIF_GAP = 2
+const GIF_FALLBACK_WIDTH = 38
+
 function Init()
     m.imageArea = m.top.findNode("imageArea")
     m.commentImage = m.top.findNode("commentImage")
+    likeIcon = m.top.findNode("likeIcon")
+    if likeIcon <> invalid
+        likeIcon.text = Chr(&h1F44D)
+    end if
+    gifLabel = m.top.findNode("gifLabel")
+    if gifLabel <> invalid
+        gifLabel.text = "GIF ·"
+    end if
     m.itemContentNode = invalid
     m.top.ObserveField("visible", FuncName(OnRowVisibleChange))
 end function
@@ -31,6 +43,8 @@ function OnContentSet() as void
     meta = m.top.findNode("metaLabel")
     text = m.top.findNode("textLabel")
     pin = m.top.findNode("pinLabel")
+    likeIcon = m.top.findNode("likeIcon")
+    gifLabel = m.top.findNode("gifLabel")
     textWidth = 920 - imageWidth
     authorWidth = 760 - imageWidth
     metaWidth = 760 - imageWidth
@@ -42,14 +56,30 @@ function OnContentSet() as void
         pin.translation = [896, 6]
     end if
 
+    cursor = 16 + indent
+    gifLabel.translation = [cursor, 34]
+    gifLabel.visible = hasImage
+    if gifLabel.visible
+        gifWidth = gifLabel.localBoundingRect().width
+        if gifWidth <= 0
+            gifWidth = GIF_FALLBACK_WIDTH
+        end if
+        cursor = cursor + gifWidth + GIF_GAP
+    end if
+    hasLikes = ValidString(content.likes) <> ""
+    likeIcon.translation = [cursor, 32]
+    likeIcon.visible = hasLikes
+    if hasLikes
+        cursor = cursor + LIKE_ICON_SHIFT
+    end if
     author.translation = [16 + indent, 6]
-    meta.translation = [16 + indent, 34]
+    meta.translation = [cursor, 34]
     text.translation = [16 + indent, 58]
     author.width = authorWidth - indent
-    meta.width = metaWidth - indent
+    meta.width = metaWidth - (cursor - 16)
     text.width = textWidth - indent
     author.rawText = ValidString(content.author)
-    meta.text = ValidString(content.meta)
+    meta.rawText = ValidString(content.meta)
     text.rawText = ValidString(content.text)
     pin.rawText = "📌"
     pin.visible = ValidBool(content.pinned)
@@ -90,6 +120,8 @@ end function
 function SetLabelColors(authorColor as string, metaColor as string, textColor as string) as void
     m.top.findNode("authorLabel").color = authorColor
     m.top.findNode("metaLabel").color = metaColor
+    m.top.findNode("gifLabel").color = metaColor
+    m.top.findNode("likeIcon").color = metaColor
     m.top.findNode("textLabel").color = textColor
     m.top.findNode("pinLabel").color = authorColor
 end function

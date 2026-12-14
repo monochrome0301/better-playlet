@@ -11,8 +11,15 @@
             baseFont="font:SmallestBoldSystemFont" baseSize="18" color="0xFEFEFEFF" />
         <EmojiLabel id="pinLabel" translation="[896,6]" width="48" height="30" horizAlign="right"
             baseFont="font:SmallestBoldSystemFont" baseSize="18" color="0xFEFEFEFF" visible="false" />
-        <Label id="metaLabel" translation="[16,34]" width="760" height="24"
-            font="font:SmallestSystemFont" color="0xAAAAAAFF" />
+        <Label id="gifLabel" translation="[16,34]" height="24" vertAlign="center"
+            font="font:SmallestSystemFont" color="0xAAAAAAFF" visible="false" />
+        <!-- Its own Label so the emoji is centered on the meta line instead of the mixed-font baseline. -->
+        <Label id="likeIcon" translation="[16,32]" width="24" height="24" horizAlign="center" vertAlign="center"
+            color="0xAAAAAAFF" visible="false">
+            <Font role="font" uri="pkg:/fonts/emoji.ttf" size="18" />
+        </Label>
+        <EmojiLabel id="metaLabel" translation="[16,34]" width="760" height="24" vertAlign="center"
+            baseFont="font:SmallestSystemFont" baseSize="18" color="0xAAAAAAFF" />
         <EmojiLabel id="textLabel" translation="[16,58]" width="920" height="50"
             baseFont="font:SmallestSystemFont" baseSize="18" color="0xDDDDDDFF" wrap="true" maxLines="3" />
         <!-- Played while the row is on screen; CommentImage falls back to a still frame on old devices. -->

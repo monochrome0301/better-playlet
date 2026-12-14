@@ -8,9 +8,19 @@ namespace Tests
         function Metadata(heights as object) as object
             formats = []
             for each height in heights
-                formats.Push({ height: height })
+                formats.Push(m.PlayableFormat(height))
             end for
             return { adaptiveFormats: formats }
+        end function
+
+        function PlayableFormat(height as integer, mimeType = "video/mp4; codecs=""avc1.640028""" as string) as object
+            return {
+                height: height
+                type: mimeType
+                url: "https://example.com/stream/" + height.ToStr()
+                init: "0-700"
+                index: "701-1200"
+            }
         end function
 
         function Titles(options as object) as object
@@ -25,10 +35,11 @@ namespace Tests
 
         @it("lists Auto then every distinct height, sharpest first")
         function _()
-            options = PlayerOverlayLogic.BuildQualityOptions(m.Metadata([720, 1080, 720, 480]), "auto")
+            options = PlayerOverlayLogic.BuildQualityOptions(m.Metadata([720, 1080, 720, 480]), "auto", false)
             m.assertEqual(options.Count(), 4)
             m.assertEqual(options[0].value, "auto")
-            m.assertEqual(options[0].title, "[x] " + Tr(Locale.Settings.AutoQuality))
+            m.assertEqual(options[0].title, Tr(Locale.Settings.AutoQuality))
+            m.assertTrue(options[0].selected)
             m.assertEqual(options[1].value, "1080p")
             m.assertEqual(options[2].value, "720p")
             m.assertEqual(options[3].value, "480p")
@@ -36,17 +47,58 @@ namespace Tests
 
         @it("marks the selected quality, and auto when there is no override")
         function _()
-            options = PlayerOverlayLogic.BuildQualityOptions(m.Metadata([1080, 720]), "720p")
-            m.assertEqual(options[2].title, "[x] 720p")
+            options = PlayerOverlayLogic.BuildQualityOptions(m.Metadata([1080, 720]), "720p", false)
+            m.assertEqual(options[2].title, "720p")
+            m.assertTrue(options[2].selected)
 
-            options = PlayerOverlayLogic.BuildQualityOptions(m.Metadata([1080]), "")
-            m.assertEqual(options[0].title, "[x] " + Tr(Locale.Settings.AutoQuality))
+            options = PlayerOverlayLogic.BuildQualityOptions(m.Metadata([1080]), "", false)
+            m.assertEqual(options[0].title, Tr(Locale.Settings.AutoQuality))
+            m.assertTrue(options[0].selected)
         end function
 
         @it("returns no options when the metadata has no heights (the row is hidden)")
         function _()
-            m.assertEqual(PlayerOverlayLogic.BuildQualityOptions(invalid, "auto").Count(), 0)
-            m.assertEqual(PlayerOverlayLogic.BuildQualityOptions(m.Metadata([]), "auto").Count(), 0)
+            m.assertEqual(PlayerOverlayLogic.BuildQualityOptions(invalid, "auto", false).Count(), 0)
+            m.assertEqual(PlayerOverlayLogic.BuildQualityOptions(m.Metadata([]), "auto", false).Count(), 0)
+        end function
+
+        @it("only includes playable mp4 video formats with valid segment metadata and url")
+        function _()
+            metadata = {
+                adaptiveFormats: [
+                    m.PlayableFormat(720)
+                    m.PlayableFormat(1080, "video/webm; codecs=""vp9""")
+                    m.PlayableFormat(2160, "video/mp4; codecs=""av01.0.12M.08""")
+                    { height: 480, type: "video/mp4; codecs=""avc1.4d401e""", url: "", init: "0-10", index: "11-20" }
+                    { height: 360, type: "video/mp4; codecs=""avc1.4d401e""", url: "https://example.com/360" }
+                    { height: 240, type: "video/mp4; codecs=""avc1.4d401e""", url: "https://example.com/240", init: "0-10", index: "11-20", drmFamilies: ["FAIRPLAY"] }
+                    { height: 144, type: "audio/mp4; codecs=""mp4a.40.2""", url: "https://example.com/144", init: "0-10", index: "11-20" }
+                ]
+            }
+            noAv1 = PlayerOverlayLogic.BuildQualityOptions(metadata, "auto", false)
+            m.assertEqual(noAv1.Count(), 2)
+            m.assertEqual(noAv1[1].value, "720p")
+
+            withAv1 = PlayerOverlayLogic.BuildQualityOptions(metadata, "auto", true)
+            m.assertEqual(withAv1.Count(), 3)
+            m.assertEqual(withAv1[1].value, "2160p")
+            m.assertEqual(withAv1[2].value, "720p")
+        end function
+
+        @it("prefers qualityLabel so vertical and ultrawide videos report their real label")
+        function _()
+            vertical = m.PlayableFormat(1280)
+            vertical.width = 720
+            vertical.qualityLabel = "720p60"
+
+            ultrawide = m.PlayableFormat(804)
+            ultrawide.width = 1920
+            ultrawide.qualityLabel = "1080p"
+
+            options = PlayerOverlayLogic.BuildQualityOptions({ adaptiveFormats: [vertical, ultrawide] }, "auto", false)
+            m.assertEqual(options.Count(), 3)
+            m.assertEqual(options[1].value, "1080p")
+            m.assertEqual(options[2].value, "720p")
         end function
 
         @describe("track options")
@@ -60,16 +112,20 @@ namespace Tests
             options = PlayerOverlayLogic.BuildSubtitleOptions(tracks, tracks[1])
             m.assertEqual(options.Count(), 3)
             m.assertEqual(options[0].value, "off")
-            m.assertEqual(options[0].title, "[  ] " + Tr(Locale.PlaybackMenu.Off))
-            m.assertEqual(options[1].title, "[  ] English")
-            m.assertEqual(options[2].title, "[x] Spanish")
+            m.assertEqual(options[0].title, Tr(Locale.PlaybackMenu.Off))
+            m.assertFalse(options[0].selected)
+            m.assertEqual(options[1].title, "English")
+            m.assertFalse(options[1].selected)
+            m.assertEqual(options[2].title, "Spanish")
+            m.assertTrue(options[2].selected)
         end function
 
         @it("Off is selected when no subtitle track is active")
         function _()
             options = PlayerOverlayLogic.BuildSubtitleOptions([], invalid)
             m.assertEqual(options.Count(), 1)
-            m.assertEqual(options[0].title, "[x] " + Tr(Locale.PlaybackMenu.Off))
+            m.assertEqual(options[0].title, Tr(Locale.PlaybackMenu.Off))
+            m.assertTrue(options[0].selected)
         end function
 
         @describe("subtitle appearance options")
@@ -80,7 +136,8 @@ namespace Tests
             m.assertEqual(options.Count(), 9)
             m.assertEqual(options[0].value, "Default")
             m.assertEqual(options[1].value, "White")
-            m.assertEqual(options[1].title, "[x] White")
+            m.assertEqual(options[1].title, "White")
+            m.assertTrue(options[1].selected)
             m.assertEqual(options[8].value, "Cyan")
         end function
 
@@ -89,8 +146,10 @@ namespace Tests
             options = PlayerOverlayLogic.BuildCaptionOpacityOptions("75%")
             m.assertEqual(options.Count(), 6)
             m.assertEqual(options[0].value, "Default")
-            m.assertEqual(options[1].title, "[  ] " + Tr(Locale.PlaybackMenu.Off))
-            m.assertEqual(options[4].title, "[x] 75%")
+            m.assertEqual(options[1].title, Tr(Locale.PlaybackMenu.Off))
+            m.assertFalse(options[1].selected)
+            m.assertEqual(options[4].title, "75%")
+            m.assertTrue(options[4].selected)
         end function
 
         @it("the subtitle level's appearance rows show the current values")
@@ -113,8 +172,10 @@ namespace Tests
             ]
             options = PlayerOverlayLogic.BuildAudioOptions(tracks, tracks[0])
             m.assertEqual(options.Count(), 2)
-            m.assertEqual(options[0].title, "[x] English")
-            m.assertEqual(options[1].title, "[  ] es")
+            m.assertEqual(options[0].title, "English")
+            m.assertTrue(options[0].selected)
+            m.assertEqual(options[1].title, "es")
+            m.assertFalse(options[1].selected)
         end function
 
         @describe("main rows")
@@ -171,11 +232,14 @@ namespace Tests
             ]
             options = PlayerOverlayLogic.BuildPlaylistOptions(playlists)
             m.assertEqual(options.Count(), 3)
-            m.assertEqual(options[0].title, "[  ] Favorites")
+            m.assertEqual(options[0].title, "Favorites")
+            m.assertFalse(options[0].selected)
             m.assertEqual(options[0].value, "PLabc")
-            m.assertEqual(options[1].title, "[  ] Watch later")
+            m.assertEqual(options[1].title, "Watch later")
+            m.assertFalse(options[1].selected)
             m.assertEqual(options[1].value, "WL")
-            m.assertEqual(options[2].title, "[  ] " + Tr(Locale.Playlists.NewPlaylist))
+            m.assertEqual(options[2].title, Tr(Locale.Playlists.NewPlaylist))
+            m.assertFalse(options[2].selected)
             m.assertEqual(options[2].value, "new")
         end function
 
@@ -197,16 +261,20 @@ namespace Tests
             options = PlayerOverlayLogic.BuildSpeedOptions(1.0)
             m.assertEqual(options.Count(), 8)
             m.assertEqual(options[0].value, "0.25")
-            m.assertEqual(options[0].title, "[  ] 0.25x")
-            m.assertEqual(options[3].title, "[x] " + Tr(Locale.PlaybackMenu.NormalSpeed))
+            m.assertEqual(options[0].title, "0.25x")
+            m.assertFalse(options[0].selected)
+            m.assertEqual(options[3].title, Tr(Locale.PlaybackMenu.NormalSpeed))
+            m.assertTrue(options[3].selected)
             m.assertEqual(options[7].value, "2")
-            m.assertEqual(options[7].title, "[  ] 2x")
+            m.assertEqual(options[7].title, "2x")
+            m.assertFalse(options[7].selected)
         end function
 
         @it("marks a non-default speed and labels it on the main row")
         function _()
             options = PlayerOverlayLogic.BuildSpeedOptions(1.5)
-            m.assertEqual(options[5].title, "[x] 1.5x")
+            m.assertEqual(options[5].title, "1.5x")
+            m.assertTrue(options[5].selected)
             m.assertEqual(PlayerOverlayLogic.SpeedTextFor(1.25), "1.25x")
             m.assertEqual(PlayerOverlayLogic.SpeedTextFor(1.0), Tr(Locale.PlaybackMenu.NormalSpeed))
         end function
@@ -359,6 +427,18 @@ namespace Tests
             m.assertEqual(rows[0].commentIndex, 0)
             m.assertEqual(rows[0].indent, 0)
             m.assertEqual(rows[0].meta, "12 · 2 days ago · " + Tr(Locale.PlaybackMenu.HeartedByCreator))
+            m.assertEqual(rows[0].likes, "12")
+        end function
+
+        @it("leaves out the like count and icon when the comment has no likes")
+        function _()
+            rows = PlayerOverlayLogic.CommentRows([m.Comment({ likes: "" })], false)
+            m.assertEqual(rows[0].meta, "2 days ago")
+            m.assertEqual(rows[0].likes, "")
+
+            rows = PlayerOverlayLogic.CommentRows([m.Comment({ likes: "0" })], false)
+            m.assertEqual(rows[0].meta, "2 days ago")
+            m.assertEqual(rows[0].likes, "")
         end function
 
         @it("keeps replies out of the comments list and appends the load-more row")
@@ -425,11 +505,11 @@ namespace Tests
             m.assertEqual(rows[0].meta, "12 · 2 days ago · " + Tr(Locale.PlaybackMenu.ReadMore))
         end function
 
-        @it("marks a comment with an image as GIF and carries the image to the row")
+        @it("carries a comment's image to the row for the GIF marker")
         function _()
             image = { uri: "https://i.ytimg.com/c_exp/c1/image.webp", animated: true }
             rows = PlayerOverlayLogic.CommentRows([m.Comment({ text: "", image: image })], false)
-            m.assertEqual(rows[0].meta, "GIF · 12 · 2 days ago")
+            m.assertEqual(rows[0].meta, "12 · 2 days ago")
             m.assertEqual(rows[0].image.uri, image.uri)
             m.assertEqual(rows[0].image.animated, true)
         end function
@@ -486,13 +566,15 @@ namespace Tests
             m.assertEqual(PlayerOverlayLogic.TimeLabel(3660000), "1:01:00")
         end function
 
-        @it("builds chapter rows with the start time and the [x] mark on the current one")
+        @it("builds chapter rows with the start time and the current one checked")
         function _()
             options = PlayerOverlayLogic.BuildChaptersOptions(m.Chapters(), 120000)
             m.assertEqual(options.Count(), 3)
-            m.assertEqual(options[1].title, "[x] 01:00 Setup")
+            m.assertEqual(options[1].title, "01:00 Setup")
+            m.assertTrue(options[1].selected)
             m.assertEqual(options[1].value, "60000")
-            m.assertEqual(options[2].title, "[  ] 1:01:00 Deep dive")
+            m.assertEqual(options[2].title, "1:01:00 Deep dive")
+            m.assertFalse(options[2].selected)
             m.assertEqual(PlayerOverlayLogic.BuildChaptersOptions([], 0).Count(), 0)
         end function
 
@@ -501,13 +583,15 @@ namespace Tests
         @it("leads with Off and marks the armed duration")
         function _()
             options = PlayerOverlayLogic.BuildSleepTimerOptions(0)
-            m.assertEqual(options[0].title, "[x] " + Tr(Locale.PlaybackMenu.Off))
+            m.assertEqual(options[0].title, Tr(Locale.PlaybackMenu.Off))
+            m.assertTrue(options[0].selected)
             m.assertEqual(options[0].value, "0")
             m.assertEqual(options[1].value, "5")
             options = PlayerOverlayLogic.BuildSleepTimerOptions(30)
-            m.assertEqual(options[6].title, "[x] " + Tr(Locale.PlaybackMenu.Minutes).Replace("%1", "30"))
+            m.assertEqual(options[6].title, Tr(Locale.PlaybackMenu.Minutes).Replace("%1", "30"))
+            m.assertTrue(options[6].selected)
             m.assertEqual(options[6].value, "30")
-            m.assertFalse(options[0].title.InStr("[x]") >= 0)
+            m.assertFalse(options[0].selected)
         end function
 
     end class

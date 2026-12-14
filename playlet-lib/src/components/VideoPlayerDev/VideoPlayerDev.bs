@@ -1056,12 +1056,26 @@ function ApplyQuality(quality as string) as void
         return
     end if
     m.qualityOverride = quality
-    m.reloadPositionMs = Int(m.top.position * 1000)
+    if m.transport.isLive
+        m.reloadPositionMs = -1
+    else
+        m.reloadPositionMs = Int(m.top.position * 1000)
+    end if
+    ' a reload starts a fresh playback attempt: clear prior-play flags so ErrorDialogController can fall back
+    ' to the next stream URL if the filtered manifest fails, and cancel any active transport/repause state.
+    m.videoPlayedSuccessfully = false
+    m.ignoreNextFinished = false
+    m.repauseAfterSeek = false
+    if m.transport.transportMode <> TransportController.Mode.Idle
+        m.transport.ResetTransport()
+        ApplyTransport()
+    end if
     ' the reload recreates the content node, so the live track selections no longer apply.
     m.selectedSubtitleTrack = invalid
     m.selectedAudioTrack = invalid
     m.top.globalCaptionMode = "Off"
     m.spinner.mode = SpinMode.Loading
+    m.top.control = VideoControl.Stop
     ApplyContent(m.sourceContentNode)
 end function
 
@@ -1374,7 +1388,7 @@ function OnCommentsSelected() as void
         if IsAssociativeArray(comment) and PlayerOverlayLogic.CommentHasReplies(comment)
             OpenCommentReplies(row.commentIndex)
         else
-            OpenCommentReader(row.author, row.meta, row.text, row.image)
+            OpenCommentReader(row.author, row.meta, row.text, row.image, ValidString(row.likes) <> "")
         end if
     end if
 end function
@@ -1414,6 +1428,7 @@ function ShowCommentReplies(commentIndex as integer) as void
     rows = [{
         author: ValidString(comment.author)
         meta: PlayerOverlayLogic.CommentMeta(comment)
+        likes: PlayerOverlayLogic.CommentLikes(comment)
         text: ValidString(comment.text)
         indent: 0
         image: comment.image
@@ -1422,6 +1437,7 @@ function ShowCommentReplies(commentIndex as integer) as void
         rows.Push({
             author: ValidString(reply.author)
             meta: PlayerOverlayLogic.CommentMeta(reply)
+            likes: PlayerOverlayLogic.CommentLikes(reply)
             text: ValidString(reply.text)
             indent: 1
             image: reply.image
@@ -1438,14 +1454,15 @@ function OnCommentRepliesSelected() as void
         return
     end if
     row = rows[index]
-    OpenCommentReader(row.author, row.meta, row.text, row.image)
+    OpenCommentReader(row.author, row.meta, row.text, row.image, ValidString(row.likes) <> "")
 end function
 
 ' The maximized reader: one comment's (or reply's) full text. It is the topmost layer, so whichever screen
 ' opened it goes away while it is up (constant translucency, nothing bleeding through).
-function OpenCommentReader(author as string, meta as string, text as string, image = invalid as object) as void
+function OpenCommentReader(author as string, meta as string, text as string, image = invalid as object, hasLikes = false as boolean) as void
     m.commentDetail.author = author
     m.commentDetail.meta = meta
+    m.commentDetail.hasLikes = hasLikes
     ' the image goes first: the reader narrows the text pages when there is one.
     m.commentDetail.image = image
     m.commentDetail.text = text

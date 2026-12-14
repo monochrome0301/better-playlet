@@ -31,6 +31,7 @@ function OnCommentsSet() as void
             item.addFields({
                 author: ValidString(comment.author)
                 meta: ValidString(comment.meta)
+                likes: ValidString(comment.likes)
                 text: ValidString(comment.text)
                 indent: ValidInt(comment.indent)
                 pinned: ValidBool(comment.pinned)

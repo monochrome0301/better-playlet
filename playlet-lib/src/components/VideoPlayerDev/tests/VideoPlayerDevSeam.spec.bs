@@ -1194,7 +1194,7 @@ namespace Tests
             detail = m.top.findNode("commentDetail")
 
             m.top.callFunc("TestSeedComments", [comment.Append({ author: "@gif", text: "", replyToken: "", image: image })])
-            m.assertTrue(list.comments[0].meta.InStr("GIF") > 0, "the row marks the attachment")
+            m.assertTrue(IsAssociativeArray(list.comments[0].image), "the row carries the attachment")
             list.selected = { index: 0 }
             m.assertTrue(detail.visible)
             m.assertEqual(detail.image.uri, image.uri, "the reader receives the image")

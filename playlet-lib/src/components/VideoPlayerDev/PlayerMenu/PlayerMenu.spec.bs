@@ -28,6 +28,48 @@ namespace Tests
             m.assertEqual(m.top.findNode("panel").height, 554)
         end function
 
+        @describe("option checkboxes")
+
+        @it("selectable rows show a checkbox, the active one checked")
+        function _()
+            m.top.rows = [
+                { title: "Auto", value: "auto", selected: true }
+                { title: "720p", value: "720p", selected: false }
+            ]
+            list = m.top.findNode("optionsList")
+            m.assertEqual(list.content.getChildCount(), 2)
+            m.assertEqual(list.content.getChild(0).title, "Auto")
+            m.assertFalse(list.content.getChild(0).hideicon)
+            m.assertFalse(list.content.getChild(1).hideicon)
+            m.assertEqual(list.checkedState[0], true)
+            m.assertEqual(list.checkedState[1], false)
+        end function
+
+        @it("plain rows keep no checkbox")
+        function _()
+            m.top.rows = [{ title: "Video description", value: "description" }]
+            list = m.top.findNode("optionsList")
+            m.assertEqual(list.content.getChildCount(), 1)
+            m.assertTrue(list.content.getChild(0).hideicon)
+            m.assertEqual(list.checkedState[0], false)
+        end function
+
+        @it("refreshes the checked state when rows update in place")
+        function _()
+            m.top.rows = [
+                { title: "Auto", value: "auto", selected: true }
+                { title: "720p", value: "720p", selected: false }
+            ]
+            m.top.rows = [
+                { title: "Auto", value: "auto", selected: false }
+                { title: "720p", value: "720p", selected: true }
+            ]
+            list = m.top.findNode("optionsList")
+            m.assertEqual(list.content.getChildCount(), 2)
+            m.assertEqual(list.checkedState[0], false)
+            m.assertEqual(list.checkedState[1], true)
+        end function
+
     end class
 
 end namespace

@@ -45,21 +45,30 @@ function OnRowsSet() as void
     if IsArray(rows)
         for each row in rows
             if IsAssociativeArray(row)
-                validRows.Push(ValidString(row.title))
+                validRows.Push(row)
             end if
         end for
     end if
 
-    ' Update existing row titles in-place when the item count is unchanged so a focused LabelList
+    checkedState = []
+    for each row in validRows
+        checkedState.Push(ValidBool(row.selected))
+    end for
+
+    ' Update existing row titles in-place when the item count is unchanged so a focused CheckList
     ' (e.g. Subscribe -> Unsubscribe while the channel menu is open) never swaps its content or drops focus.
     existing = m.list.content
     if existing <> invalid and existing.getChildCount() = validRows.Count()
         for i = 0 to validRows.Count() - 1
+            row = validRows[i]
             item = existing.getChild(i)
-            if item.title <> validRows[i]
-                item.title = validRows[i]
+            title = ValidString(row.title)
+            if item.title <> title
+                item.title = title
             end if
+            item.hideicon = not row.DoesExist("selected")
         end for
+        m.list.checkedState = checkedState
         if m.top.focus = true and not m.list.hasFocus()
             NodeSetFocus(m.list, true)
         end if
@@ -67,11 +76,13 @@ function OnRowsSet() as void
     end if
 
     content = CreateObject("roSGNode", "ContentNode")
-    for each title in validRows
+    for each row in validRows
         item = content.createChild("ContentNode")
-        item.title = title
+        item.title = ValidString(row.title)
+        item.hideicon = not row.DoesExist("selected")
     end for
     m.list.content = content
+    m.list.checkedState = checkedState
     if content.getChildCount() > 0
         m.list.jumpToItem = 0
     end if

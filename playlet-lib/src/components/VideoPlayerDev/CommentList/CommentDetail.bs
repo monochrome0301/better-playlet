@@ -8,14 +8,54 @@ const PAGE_CHARS = 1500
 const PAGE_CHARS_WITH_IMAGE = 800
 const PAGE_WIDTH = 1120
 const PAGE_WIDTH_WITH_IMAGE = 600
+const LIKE_ICON_SHIFT = 26
+const GIF_GAP = 2
+const GIF_FALLBACK_WIDTH = 38
 
 function Init()
     m.top.focusable = true
     m.pages = m.top.findNode("pages")
     m.imageArea = m.top.findNode("imageArea")
     m.commentImage = m.top.findNode("commentImage")
+    likeIcon = m.top.findNode("likeIcon")
+    if likeIcon <> invalid
+        likeIcon.text = Chr(&h1F44D)
+    end if
+    gifLabel = m.top.findNode("gifLabel")
+    if gifLabel <> invalid
+        gifLabel.text = "GIF ·"
+    end if
     m.top.ObserveField("visible", FuncName(OnReaderVisibleChange))
     OnAuthorSet()
+end function
+
+' The GIF marker and the like icon have their own Labels: the emoji centers on the meta line, and the text moves
+' over only for the parts the comment actually has.
+function LayoutMetaLine() as void
+    gifLabel = m.top.findNode("gifLabel")
+    likeIcon = m.top.findNode("likeIcon")
+    metaLabel = m.top.findNode("metaLabel")
+    if gifLabel = invalid or likeIcon = invalid or metaLabel = invalid
+        return
+    end if
+    cursor = 80
+    gifLabel.visible = HasImage()
+    gifLabel.translation = [cursor, 112]
+    if gifLabel.visible
+        gifWidth = gifLabel.localBoundingRect().width
+        if gifWidth <= 0
+            gifWidth = GIF_FALLBACK_WIDTH
+        end if
+        cursor = cursor + gifWidth + GIF_GAP
+    end if
+    hasLikes = ValidBool(m.top.hasLikes)
+    likeIcon.visible = hasLikes
+    likeIcon.translation = [cursor, 110]
+    if hasLikes
+        cursor = cursor + LIKE_ICON_SHIFT
+    end if
+    metaLabel.translation = [cursor, 112]
+    metaLabel.width = 1120 - (cursor - 80)
 end function
 
 function OnAuthorSet() as void
@@ -57,6 +97,7 @@ end function
 
 function OnImageSet() as void
     ApplyLayout()
+    LayoutMetaLine()
     if m.commentImage <> invalid
         m.commentImage.image = m.top.image
         m.commentImage.active = m.top.visible

@@ -1,7 +1,8 @@
 <component name="PlayerMenu" extends="Group" includes="Focus">
     <!-- Playback settings overlay. The coordinator owns the row data and what a selection means; this component
-         only projects rows into a LabelList and reports the selected index / Back. Real focus lives on the list
-         (the player hands focus over while the menu is open, and takes it back when the overlay closes). -->
+         only projects rows into a CheckList and reports the selected index / Back. Rows with a `selected` flag
+         get the native checkbox; the rest stay plain. Real focus lives on the list (the player hands focus over
+         while the menu is open, and takes it back when the overlay closes). -->
     <interface>
         <field id="title" type="string" alias="titleLabel.text" />
         <field id="rows" type="array" onChange="OnRowsSet" />
@@ -25,7 +26,8 @@
             <Label id="subCountLabel" translation="[60,12]" width="480" height="24"
                 font="font:SmallestSystemFont" color="0xB0B0B0FF" />
         </Group>
-        <LabelList id="optionsList" translation="[360,200]" itemSize="[560,54]"
-            font="font:SmallestSystemFont" numRows="7" vertFocusAnimationStyle="floatingFocus" />
+        <CheckList id="optionsList" translation="[360,200]" itemSize="[560,54]"
+            font="font:SmallestSystemFont" numRows="7" vertFocusAnimationStyle="floatingFocus"
+            checkOnSelect="false" />
     </children>
 </component>
