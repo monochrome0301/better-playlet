@@ -620,10 +620,64 @@ namespace PlayerOverlayLogic
         return id
     end function
 
-    ' The channel's avatar: Innertube's owner renderer, Invidious's author thumbnails, or the generic user icon.
+    ' Every channel credited on the video, deduplicated by id and in YouTube's order. Falls back to the single
+    ' legacy owner fields (and Invidious metadata) so one-channel videos keep their existing menu.
+    function Channels(metadata as object, content as object) as object
+        meta = ValidAssociativeArray(metadata)
+        ' Not "channels": BrighterScript's namespace transform would turn its reads into the Channels function.
+        list = []
+        seen = {}
+        for each item in ValidArray(meta.channels)
+            if not IsAssociativeArray(item)
+                continue for
+            end if
+            id = ValidString(item.id)
+            if id = "" or seen.DoesExist(id)
+                continue for
+            end if
+            name = ValidString(item.name)
+            if name = ""
+                name = id
+            end if
+            seen[id] = true
+            list.Push({
+                id: id
+                name: name
+                avatarUri: ChannelAvatarUri(item)
+                metaText: ValidString(item.metaText)
+            })
+        end for
+        if list.Count() = 0
+            id = ChannelId(meta, content)
+            if id <> ""
+                list.Push({
+                    id: id
+                    name: ValidString(meta.author)
+                    avatarUri: ChannelAvatarUri(meta)
+                    metaText: ChannelMetaText(meta)
+                })
+            end if
+        end if
+        return list
+    end function
+
+    function ChannelMetaText(metadata as object) as string
+        meta = ValidAssociativeArray(metadata)
+        text = ValidString(meta.authorSubCountText)
+        if text = ""
+            text = ValidString(meta.subCountText)
+        end if
+        return text
+    end function
+
+    ' The channel's avatar: a normalized channel entry, Innertube's owner renderer, Invidious's author thumbnails,
+    ' or the generic user icon.
     function ChannelAvatarUri(metadata as object) as string
         meta = ValidAssociativeArray(metadata)
-        uri = ValidString(meta.authorThumbnail)
+        uri = ValidString(meta.avatarUri)
+        if uri = ""
+            uri = ValidString(meta.authorThumbnail)
+        end if
         if uri = ""
             for each thumbnail in ValidArray(meta.authorThumbnails)
                 if IsAssociativeArray(thumbnail)
@@ -643,18 +697,30 @@ namespace PlayerOverlayLogic
         return uri
     end function
 
-    ' The channel button's options: subscribe/unsubscribe when a profile is signed in, then open the channel.
-    function ChannelRows(canSubscribe as boolean, isSubscribed as boolean) as object
+    ' The channel button's options for the selected creator's subscription state. Pending checks/actions keep a
+    ' row in place but use the "pending" value so OK is ignored until the state is known.
+    function ChannelRows(canSubscribe as boolean, subscriptionState as string) as object
         rows = []
         if canSubscribe
-            if isSubscribed
+            if subscriptionState = "subscribed"
                 rows.Push({ title: Tr(Locale.Buttons.Unsubscribe), value: "unsubscribe" })
-            else
+            else if subscriptionState = "unsubscribed"
                 rows.Push({ title: Tr(Locale.Buttons.Subscribe), value: "subscribe" })
+            else if subscriptionState = "subscribing"
+                rows.Push({ title: Tr(Locale.PlaybackMenu.Subscribing), value: "pending" })
+            else if subscriptionState = "unsubscribing"
+                rows.Push({ title: Tr(Locale.PlaybackMenu.Unsubscribing), value: "pending" })
+            else
+                rows.Push({ title: Tr(Locale.PlaybackMenu.CheckingSubscription), value: "pending" })
             end if
         end if
         rows.Push({ title: Tr(Locale.ContextMenu.OpenChannel), value: "channel" })
         return rows
+    end function
+
+    ' The channel index Left/Right lands on, wrapping around the video's channels.
+    function StepChannelIndex(index as integer, delta as integer, count as integer) as integer
+        return NextCommentSortIndex(index, delta, count)
     end function
 
     ' --- Comments overlay rows ---

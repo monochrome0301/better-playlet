@@ -81,6 +81,7 @@ function Initialize()
     ' playback settings overlay state (Level.None = closed) + the per-load quality override it applies.
     m.menuLevel = PlayerOverlayLogic.Level.None
     m.menuRows = []
+    m.playlistPickerRequested = false
     m.qualityOverride = ""
     m.selectedSubtitleTrack = invalid
     m.selectedAudioTrack = invalid
@@ -114,13 +115,14 @@ function Initialize()
     m.relatedJob = invalid
     ' a channel opened from a description link, loading before its ChannelView opens.
     m.pendingChannel = invalid
-    ' the channel button's menu: subscription state fetched on open and written back by the subscribe/status jobs.
-    m.channelSubscribed = false
-    m.channelStatusAuthorId = ""
-    m.channelStatusJob = invalid
-    m.channelStatusNode = CreateObject("roSGNode", "Node")
-    m.channelStatusNode.AddField("isSubscribed", "boolean", false)
-    m.channelStatusNode.ObserveField("isSubscribed", FuncName(OnChannelSubscriptionStatus))
+    ' the channel button's menu: every credited channel, the selected index, and subscription state/jobs keyed
+    ' by channel id. channelSession invalidates status results that belong to a closed menu.
+    m.channels = []
+    m.channelIndex = 0
+    m.channelStatuses = {}
+    m.channelJobs = []
+    m.channelSession = 0
+    m.channelVideoId = ""
     ' a setSeek that arrived while the content loads (ms, -1 = none): the content-load seek goes there instead.
     m.loadingSetSeekMs = -1
     ' the loaded VOD's YouTube chapters (normalized [{title, startMs}]); live has none.
@@ -259,6 +261,7 @@ function OnNodeReady()
     m.top.ObserveField("streamingSegment", FuncName(OnStreamingSegment))
     m.playerMenu.ObserveField("selected", FuncName(OnMenuSelected))
     m.playerMenu.ObserveField("closed", FuncName(OnMenuClosed))
+    m.playerMenu.ObserveField("channelStep", FuncName(OnChannelStep))
     m.commentsList.ObserveField("selected", FuncName(OnCommentsSelected))
     m.commentsList.ObserveField("closed", FuncName(OnCommentsClosed))
     m.commentsList.ObserveField("sortDelta", FuncName(OnCommentsSort))
@@ -785,12 +788,9 @@ function SetMenuLevel(level as string) as void
         m.playerMenu.title = Tr(Locale.Playlists.SelectPlaylist)
         m.menuRows = PlayerOverlayLogic.BuildPlaylistOptions(m.playlists)
     else if level = PlayerOverlayLogic.Level.Channel
-        m.playerMenu.title = CurrentChannelName()
-        m.menuRows = PlayerOverlayLogic.ChannelRows(CurrentProfile() <> invalid, m.channelSubscribed)
+        ApplyChannelMenu()
     end if
     if level = PlayerOverlayLogic.Level.Channel
-        m.playerMenu.headerAvatarUri = PlayerOverlayLogic.ChannelAvatarUri(ContentMetadata())
-        m.playerMenu.headerSubtitle = CurrentChannelSubscriberText()
         m.playerMenu.headerVisible = true
     else
         m.playerMenu.headerVisible = false
@@ -805,7 +805,15 @@ function SetMenuLevel(level as string) as void
 end function
 
 function CloseMenu() as void
+    wasChannelMenu = (m.menuLevel = PlayerOverlayLogic.Level.Channel)
     m.menuLevel = PlayerOverlayLogic.Level.None
+    if wasChannelMenu
+        CancelChannelStatusJobs()
+        m.channelSession += 1
+        m.channels = []
+        m.channelIndex = 0
+        m.channelStatuses = {}
+    end if
     m.playlistPickerRequested = false
     ' focus leaves the overlay before it is hidden: hiding the focused node can strand the scene's focus.
     if not m.commentsOpen
@@ -834,7 +842,7 @@ function OnMenuSelected() as void
     if m.menuLevel = PlayerOverlayLogic.Level.Channel
         value = m.menuRows[index].value
         if value = "subscribe" or value = "unsubscribe"
-            ToggleChannelSubscription(CurrentChannelId())
+            ToggleChannelSubscription(CurrentChannelId(), value = "subscribe")
         else if value = "channel"
             channelId = CurrentChannelId()
             CloseMenu()
@@ -1888,48 +1896,115 @@ function OnRelatedClosed() as void
 end function
 
 '===============================================================================
-' Channel menu — the channel logo button's subscribe / open-channel options. The status and the subscribe
-' action reuse the ChannelView jobs, writing their result onto a small node the coordinator observes.
+' Channel menu — every channel credited on the video, with subscribe/open options for the selected creator.
+' Status and subscribe jobs reuse the ChannelView jobs, one callback node per request keyed by channel id.
 '===============================================================================
 function OpenChannelMenu() as void
     if m.menuLevel <> PlayerOverlayLogic.Level.None or m.commentsOpen or m.liveChatOpen or m.videoDetails.visible
         return
     end if
-    channelId = CurrentChannelId()
-    if channelId = ""
+    channels = PlayerOverlayLogic.Channels(ContentMetadata(), m.top.content)
+    if channels.Count() = 0
         return
     end if
-    ' a new author starts unknown: the status node keeps the previous channel's value, so reset both.
-    if m.channelStatusAuthorId <> channelId
-        m.channelStatusAuthorId = channelId
-        m.channelSubscribed = false
-        m.channelStatusNode.isSubscribed = false
+
+    m.channels = channels
+    m.channelIndex = 0
+    m.channelSession += 1
+    m.channelVideoId = CurrentChannelVideoId()
+    m.channelStatuses = {}
+    profile = CurrentProfile()
+    if profile <> invalid
+        for each channel in channels
+            m.channelStatuses[channel.id] = "checking"
+        end for
     end if
+
     SetMenuLevel(PlayerOverlayLogic.Level.Channel)
-    FetchChannelSubscriptionStatus(channelId)
+    if profile <> invalid
+        for each channel in channels
+            FetchChannelSubscriptionStatus(channel.id)
+        end for
+    end if
+end function
+
+function CurrentChannelVideoId() as string
+    id = ValidString(ValidAssociativeArray(ContentMetadata()).videoId)
+    if id = "" and m.top.content <> invalid and m.top.content.hasField("videoId")
+        id = ValidString(m.top.content.videoId)
+    end if
+    return id
+end function
+
+function CurrentChannel() as object
+    if IsArray(m.channels) and m.channelIndex >= 0 and m.channelIndex < m.channels.Count()
+        return m.channels[m.channelIndex]
+    end if
+    return invalid
 end function
 
 function CurrentChannelId() as string
+    channel = CurrentChannel()
+    if channel <> invalid
+        return ValidString(channel.id)
+    end if
     return PlayerOverlayLogic.ChannelId(ContentMetadata(), m.top.content)
 end function
 
-function CurrentChannelName() as string
-    name = ValidString(ValidAssociativeArray(ContentMetadata()).author)
+function ChannelDisplayName(channel as object) as string
+    name = ValidString(ValidAssociativeArray(channel).name)
     if name = ""
         return Tr(Locale.SearchFilters.Channel)
     end if
     return name
 end function
 
-' The channel menu's subscriber line: Innertube's watch page supplies it beside the owner; Invidious's video
-' metadata carries its own subCountText. Either may be missing, which just hides the line.
-function CurrentChannelSubscriberText() as string
-    metadata = ValidAssociativeArray(ContentMetadata())
-    text = ValidString(metadata.authorSubCountText)
-    if text = ""
-        text = ValidString(metadata.subCountText)
+function ChannelAvatarUris(channels as object) as object
+    uris = []
+    for each channel in ValidArray(channels)
+        if IsAssociativeArray(channel)
+            uris.Push(ValidString(channel.avatarUri))
+        end if
+    end for
+    return uris
+end function
+
+function ChannelSubscriptionState(channelId as string) as string
+    if IsAssociativeArray(m.channelStatuses) and m.channelStatuses.DoesExist(channelId)
+        return ValidString(m.channelStatuses[channelId])
     end if
-    return text
+    if CurrentProfile() <> invalid
+        return "checking"
+    end if
+    return "unsubscribed"
+end function
+
+' Push the selected creator's identity, subscriber line and action rows into the open channel menu. Called on
+' open and from the async job/subscription handlers: it updates fields in place so focus stays on optionsList.
+function ApplyChannelMenu() as void
+    channel = CurrentChannel()
+    if channel = invalid
+        return
+    end if
+    m.playerMenu.title = ChannelDisplayName(channel)
+    m.playerMenu.headerAvatarUri = ValidString(channel.avatarUri)
+    m.playerMenu.headerSubtitle = ValidString(channel.metaText)
+    m.playerMenu.headerChannelAvatars = ChannelAvatarUris(m.channels)
+    m.playerMenu.headerChannelIndex = m.channelIndex
+    m.menuRows = PlayerOverlayLogic.ChannelRows(CurrentProfile() <> invalid, ChannelSubscriptionState(channel.id))
+    m.playerMenu.rows = m.menuRows
+end function
+
+function OnChannelStep() as void
+    if m.menuLevel <> PlayerOverlayLogic.Level.Channel or not m.playerMenu.visible
+        return
+    end if
+    delta = m.playerMenu.channelStep
+    if delta = 0 or m.channels.Count() = 0
+        return
+    end if
+    m.channelIndex = PlayerOverlayLogic.StepChannelIndex(m.channelIndex, delta, m.channels.Count())
+    ApplyChannelMenu()
 end function
 
 function CurrentProfile() as object
@@ -1939,62 +2014,143 @@ function CurrentProfile() as object
     return m.profilesService.currentProfile
 end function
 
+function CreateChannelJob(purpose as string, channelId as string) as object
+    callback = JobSystem.CreateCallback(OnChannelJobDone)
+    callback.AddField("channelId", "string", false)
+    callback.AddField("purpose", "string", false)
+    callback.AddField("subscribe", "boolean", false)
+    callback.AddField("previousState", "string", false)
+    callback.AddField("session", "integer", false)
+    callback.AddField("videoId", "string", false)
+    callback.AddField("isSubscribed", "boolean", false)
+    callback.channelId = channelId
+    callback.purpose = purpose
+    callback.session = m.channelSession
+    callback.videoId = m.channelVideoId
+    m.channelJobs.Push(callback)
+    return callback
+end function
+
 function FetchChannelSubscriptionStatus(channelId as string) as void
-    profile = CurrentProfile()
-    if profile = invalid
-        return
-    end if
-    if m.channelStatusJob <> invalid
-        m.channelStatusJob.cancel = true
-        JobSystem.UnobserveCallback(m.channelStatusJob)
-    end if
-    m.channelStatusJob = JobSystem.CreateCallback(OnChannelStatusJobDone)
-    JobSystem.QueueJob(m.jobQueue, Jobs.FetchSubscriptionStatusJob, {
-        channelView: m.channelStatusNode
-        ucid: channelId
-        invidious: m.invidious
-        profile: profile
-    }, m.channelStatusJob)
-end function
-
-function OnChannelStatusJobDone(event as object) as void
-    callback = event.getRoSGNode()
-    JobSystem.UnobserveCallback(callback)
-    if callback <> invalid and m.channelStatusJob <> invalid and callback.isSameNode(m.channelStatusJob)
-        m.channelStatusJob = invalid
-    end if
-end function
-
-' The status/subscribe jobs write the node field; on success the open menu relabels Subscribe <-> Unsubscribe.
-' The write comes from a JobTask, so this observer runs as a cross-thread rendezvous on the render thread: it
-' must only refresh the rows in place. Re-running SetMenuLevel or replacing the focused list's content here
-' can drop focus from optionsList or wedge the render thread while the overlay still swallows Back.
-function OnChannelSubscriptionStatus() as void
-    m.channelSubscribed = m.channelStatusNode.isSubscribed
-    if m.menuLevel = PlayerOverlayLogic.Level.Channel
-        m.menuRows = PlayerOverlayLogic.ChannelRows(CurrentProfile() <> invalid, m.channelSubscribed)
-        m.playerMenu.rows = m.menuRows
-    end if
-end function
-
-function ToggleChannelSubscription(channelId as string) as void
     profile = CurrentProfile()
     if profile = invalid or channelId = ""
         return
     end if
-    ' a status fetch still in flight would overwrite the subscribe result with the pre-click state.
-    if m.channelStatusJob <> invalid
-        m.channelStatusJob.cancel = true
-        JobSystem.UnobserveCallback(m.channelStatusJob)
-        m.channelStatusJob = invalid
+    callback = CreateChannelJob("status", channelId)
+    JobSystem.QueueJob(m.jobQueue, Jobs.FetchSubscriptionStatusJob, {
+        channelView: callback
+        ucid: channelId
+        invidious: m.invidious
+        profile: profile
+    }, callback)
+end function
+
+function ToggleChannelSubscription(channelId as string, subscribe as boolean) as void
+    profile = CurrentProfile()
+    if profile = invalid or channelId = ""
+        return
     end if
+    state = ChannelSubscriptionState(channelId)
+    if state <> "subscribed" and state <> "unsubscribed"
+        return
+    end if
+    m.channelStatuses[channelId] = "subscribing"
+    if not subscribe
+        m.channelStatuses[channelId] = "unsubscribing"
+    end if
+    ApplyChannelMenu()
+
+    callback = CreateChannelJob("action", channelId)
+    callback.subscribe = subscribe
+    callback.previousState = state
     JobSystem.QueueJob(m.jobQueue, Jobs.SubscribeJob, {
-        channelView: m.channelStatusNode
+        channelView: callback
         invidious: m.invidious
         ucid: channelId
-        subscribe: not m.channelSubscribed
+        subscribe: subscribe
         profile: profile
-    })
+    }, callback)
+end function
+
+function RemoveChannelJob(callback as object) as void
+    for i = 0 to m.channelJobs.Count() - 1
+        if m.channelJobs[i].isSameNode(callback)
+            m.channelJobs.Delete(i)
+            exit for
+        end if
+    end for
+end function
+
+' Cancel only status reads when the menu closes. Subscribe/unsubscribe actions already sent are allowed to finish;
+' their callbacks update the state map by channel id if the same video's menu is open again.
+function CancelChannelStatusJobs() as void
+    remaining = []
+    for each job in m.channelJobs
+        if job.purpose = "status"
+            job.cancel = true
+            JobSystem.UnobserveCallback(job)
+        else
+            remaining.Push(job)
+        end if
+    end for
+    m.channelJobs = remaining
+end function
+
+function OnChannelJobDone(event as object) as void
+    callback = event.getRoSGNode()
+    if callback = invalid
+        return
+    end if
+    info = event.getInfo()
+    JobSystem.UnobserveCallback(callback)
+    RemoveChannelJob(callback)
+    if m.onCloseCalled = true or ValidBool(info.cancel)
+        return
+    end if
+
+    channelId = ValidString(callback.channelId)
+    if channelId = ""
+        return
+    end if
+    menuOpen = (m.menuLevel = PlayerOverlayLogic.Level.Channel) and m.playerMenu.visible and callback.videoId = m.channelVideoId
+
+    if callback.purpose = "status"
+        if not menuOpen or callback.session <> m.channelSession
+            return
+        end if
+        ' A result from an action or a newer check wins over a stale "checking" answer.
+        if ChannelSubscriptionState(channelId) <> "checking"
+            return
+        end if
+        if ValidBool(info.success) and ValidBool(callback.isSubscribed)
+            m.channelStatuses[channelId] = "subscribed"
+        else
+            m.channelStatuses[channelId] = "unsubscribed"
+        end if
+        ApplyChannelMenu()
+    else if callback.purpose = "action"
+        if not menuOpen or not m.channelStatuses.DoesExist(channelId)
+            return
+        end if
+        if ValidBool(info.success)
+            if ValidBool(callback.subscribe)
+                m.channelStatuses[channelId] = "subscribed"
+            else
+                m.channelStatuses[channelId] = "unsubscribed"
+            end if
+        else
+            pending = "unsubscribing"
+            if ValidBool(callback.subscribe)
+                pending = "subscribing"
+            end if
+            if callback.session = m.channelSession and m.channelStatuses[channelId] = pending
+                m.channelStatuses[channelId] = ValidString(callback.previousState)
+            else
+                return
+            end if
+        end if
+        ApplyChannelMenu()
+    end if
 end function
 
 ' OK on a description link: a video replaces what plays now (the queue starts it); a channel opens above
@@ -3024,7 +3180,12 @@ function UpdateOverlayMeta() as void
     secondaryTitle = ValidString(content.secondaryTitle)
     m.titleLabel.rawText = title
     m.secondaryTitleLabel.rawText = secondaryTitle
+    channels = PlayerOverlayLogic.Channels(ContentMetadata(), content)
     m.buttonRow.channelAvatarUri = PlayerOverlayLogic.ChannelAvatarUri(ContentMetadata())
+    if channels.Count() > 0
+        m.buttonRow.channelAvatarUri = ValidString(channels[0].avatarUri)
+    end if
+    m.buttonRow.channelAvatars = ChannelAvatarUris(channels)
     ' the loading overlay shows the same title + secondary title while loading.
     m.spinner.title = title
     m.spinner.secondaryTitle = secondaryTitle
@@ -3173,6 +3334,7 @@ function OnClose() as void
     end if
     m.playerMenu.unobserveField("selected")
     m.playerMenu.unobserveField("closed")
+    m.playerMenu.unobserveField("channelStep")
     m.commentsList.unobserveField("selected")
     m.commentsList.unobserveField("closed")
     m.commentsList.unobserveField("sortDelta")
@@ -3182,12 +3344,11 @@ function OnClose() as void
     m.relatedVideos.unobserveField("closed")
     m.relatedVideos.unobserveField("selected")
     m.relatedVideos.unobserveField("loadMore")
-    m.channelStatusNode.UnobserveField("isSubscribed")
-    if m.channelStatusJob <> invalid
-        m.channelStatusJob.cancel = true
-        JobSystem.UnobserveCallback(m.channelStatusJob)
-        m.channelStatusJob = invalid
-    end if
+    for each channelJob in m.channelJobs
+        channelJob.cancel = true
+        JobSystem.UnobserveCallback(channelJob)
+    end for
+    m.channelJobs = []
     if m.pendingChannel <> invalid
         m.pendingChannel.UnobserveField("loadState")
         m.pendingChannel = invalid

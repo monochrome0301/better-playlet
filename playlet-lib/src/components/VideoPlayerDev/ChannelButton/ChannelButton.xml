@@ -1,9 +1,12 @@
 <component name="ChannelButton" extends="Group">
     <!-- The video's channel logo in the player's button row. Same virtual focus as VideoPlayerButton: the
-         coordinator sets `focused`/`nudge`, this only projects them. The avatar is circle-masked, inset so the
-         focus tint still reads as a ring around it. -->
+         coordinator sets `focused`/`nudge`, this only projects them. One channel uses the original circle; a
+         collaboration shows up to three overlapping circles (the third becomes "+N" past three creators). The
+         whole cluster is one focus target. -->
     <interface>
         <field id="avatarUri" type="uri" value="pkg:/images/icons/user-200.png" alias="avatar.uri" />
+        <field id="avatarUris" type="array" onChange="OnAvatarsChanged" />
+        <field id="buttonWidth" type="integer" value="42" />
         <field id="backgroundColor" type="color" value="#3C3C3C" />
         <field id="focusedBackgroundColor" type="color" value="#DDDDDD" />
         <field id="focused" type="boolean" value="false" />
@@ -11,10 +14,31 @@
     </interface>
     <children>
         <Group id="anchor">
-            <Poster id="background" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42">
-                <CirclePoster id="avatar" width="36" height="36" translation="[3,3]"
-                    failedBitmapUri="pkg:/images/icons/user-200.png" />
-            </Poster>
+            <Group id="single">
+                <Poster id="background" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42">
+                    <CirclePoster id="avatar" width="36" height="36" translation="[3,3]"
+                        failedBitmapUri="pkg:/images/icons/user-200.png" />
+                </Poster>
+            </Group>
+            <Group id="multi" visible="false">
+                <Group id="slot0">
+                    <Poster id="background0" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
+                    <CirclePoster id="avatar0" width="28" height="28" translation="[7,7]"
+                        failedBitmapUri="pkg:/images/icons/user-200.png" />
+                </Group>
+                <Group id="slot1" translation="[26,0]">
+                    <Poster id="background1" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
+                    <CirclePoster id="avatar1" width="28" height="28" translation="[7,7]"
+                        failedBitmapUri="pkg:/images/icons/user-200.png" />
+                </Group>
+                <Group id="slot2" translation="[52,0]">
+                    <Poster id="background2" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
+                    <CirclePoster id="avatar2" width="28" height="28" translation="[7,7]"
+                        failedBitmapUri="pkg:/images/icons/user-200.png" />
+                    <Label id="moreLabel" width="42" height="42" text="" visible="false"
+                        font="font:MediumBoldSystemFont" color="#FEFEFEFF" horizAlign="center" vertAlign="center" />
+                </Group>
+            </Group>
         </Group>
         <Animation id="nudgeAnim" optional="true" duration="0.15">
             <Vector2DFieldInterpolator id="nudgeScale"

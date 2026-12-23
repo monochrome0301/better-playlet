@@ -49,6 +49,7 @@
         <field id="invidious" type="node" />
         <field id="webServer" type="node" />
         <field id="loungeService" type="node" />
+        <field id="profilesService" type="node" />
         <field id="previousPlayer" type="node" />
         <field id="minRect" type="rect2D" value="[834,460,426,240]" />
         <field id="maxRect" type="rect2D" value="[0,0,1280,720]" />
@@ -84,6 +85,15 @@
         <function name="TestShowComments" />
         <function name="TestShowLiveChat" />
         <function name="TestAppendRelatedVideos" />
+        <function name="TestBrainSnapshot" />
+        <function name="TestChannelSnapshot" />
+        <function name="TestClearPendingChannel" />
+        <function name="TestCompleteChannelJob" />
+        <function name="TestFindChannelJob" />
+        <function name="TestOpenDetails" />
+        <function name="TestSeedComments" />
+        <function name="TestSetProfile" />
+        <function name="TestStaleOverlay" />
     </interface>
     <children>
         <Timer id="autoHide" duration="5" repeat="false" />
@@ -92,6 +102,7 @@
         <Timer id="fullScreenHintTimer" duration="1" repeat="false" />
         <Timer id="liveEdgeClock" duration="1" repeat="true" />
         <Timer id="liveChatTimer" duration="5" repeat="false" />
+        <Timer id="sleepTimer" duration="0" repeat="false" />
         <Animation id="chromeFadeIn" duration="0.5" easeFunction="linear">
             <FloatFieldInterpolator id="chromeFadeInInterp" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="Chrome.opacity" />
         </Animation>
@@ -119,6 +130,7 @@
             </Group>
             <TrickPlayBar id="trickPlayBar" />
             <ButtonRow id="buttonRow" />
+            <Poster id="dearrowIcon" uri="" width="30" height="30" visible="false" translation="[978, 44]" />
         </Group>
         <LoadBufferSpinner id="spinner" />
         <LargePause id="largePause" />

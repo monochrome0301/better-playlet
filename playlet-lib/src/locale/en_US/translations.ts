@@ -1341,6 +1341,22 @@
         <translation>← → to change</translation>
     </message>
     <message>
+        <source>Checking subscription...</source>
+        <translation>Checking subscription...</translation>
+    </message>
+    <message>
+        <source>Subscribing...</source>
+        <translation>Subscribing...</translation>
+    </message>
+    <message>
+        <source>Unsubscribing...</source>
+        <translation>Unsubscribing...</translation>
+    </message>
+    <message>
+        <source>← → Change creator</source>
+        <translation>← → Change creator</translation>
+    </message>
+    <message>
         <source>View replies</source>
         <translation>View replies</translation>
     </message>

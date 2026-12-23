@@ -378,18 +378,68 @@ namespace Tests
 
         @it("offers subscribe/unsubscribe only when a profile can subscribe, then open the channel")
         function _()
-            rows = PlayerOverlayLogic.ChannelRows(true, false)
+            rows = PlayerOverlayLogic.ChannelRows(true, "unsubscribed")
             m.assertEqual(rows.Count(), 2)
             m.assertEqual(rows[0].title, Tr(Locale.Buttons.Subscribe))
             m.assertEqual(rows[1].title, Tr(Locale.ContextMenu.OpenChannel))
 
-            rows = PlayerOverlayLogic.ChannelRows(true, true)
+            rows = PlayerOverlayLogic.ChannelRows(true, "subscribed")
             m.assertEqual(rows[0].title, Tr(Locale.Buttons.Unsubscribe))
             m.assertEqual(rows[0].value, "unsubscribe")
 
-            rows = PlayerOverlayLogic.ChannelRows(false, false)
+            rows = PlayerOverlayLogic.ChannelRows(false, "unsubscribed")
             m.assertEqual(rows.Count(), 1)
             m.assertEqual(rows[0].value, "channel")
+        end function
+
+        @it("shows checking/subscribing rows in place and ignores OK until they settle")
+        function _()
+            for each state in ["checking", "subscribing", "unsubscribing", ""]
+                rows = PlayerOverlayLogic.ChannelRows(true, state)
+                m.assertEqual(rows.Count(), 2, "the row count stays fixed so focus never drops")
+                m.assertEqual(rows[0].value, "pending")
+                m.assertEqual(rows[1].value, "channel")
+            end for
+            checking = PlayerOverlayLogic.ChannelRows(true, "checking")
+            m.assertEqual(checking[0].title, Tr(Locale.PlaybackMenu.CheckingSubscription))
+            subscribing = PlayerOverlayLogic.ChannelRows(true, "subscribing")
+            m.assertEqual(subscribing[0].title, Tr(Locale.PlaybackMenu.Subscribing))
+        end function
+
+        @it("normalizes the channel list: deduped, id required, uploader order, legacy fallback")
+        function _()
+            metadata = {
+                channels: [
+                    { id: "UCa", name: "A", avatarUri: "https://a", metaText: "1M subscribers" }
+                    { id: "", name: "No id", avatarUri: "https://x", metaText: "" }
+                    { id: "UCa", name: "A again", avatarUri: "https://a2", metaText: "" }
+                    { id: "UCb", name: "", avatarUri: "", metaText: "@b • 2K subscribers" }
+                ]
+            }
+            channels = PlayerOverlayLogic.Channels(metadata, invalid)
+            m.assertEqual(channels.Count(), 2)
+            m.assertEqual(channels[0].name, "A")
+            m.assertEqual(channels[0].metaText, "1M subscribers")
+            m.assertEqual(channels[1].name, "UCb", "a missing name falls back to the id")
+            m.assertEqual(channels[1].avatarUri, "pkg:/images/icons/user-200.png")
+
+            legacy = PlayerOverlayLogic.Channels({ author: "@a", authorId: "UCabc", authorThumbnail: "https://avatar", authorSubCountText: "1.2M subscribers" }, invalid)
+            m.assertEqual(legacy.Count(), 1)
+            m.assertEqual(legacy[0].id, "UCabc")
+            m.assertEqual(legacy[0].name, "@a")
+            m.assertEqual(legacy[0].metaText, "1.2M subscribers")
+            m.assertEqual(PlayerOverlayLogic.Channels({ author: "@a" }, invalid).Count(), 0, "no id, no menu channel")
+        end function
+
+        @it("wraps the selected channel index in both directions for any count")
+        function _()
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(0, 1, 3), 1)
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(2, 1, 3), 0)
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(0, -1, 3), 2)
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(0, 1, 2), 1)
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(1, -1, 2), 0)
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(0, 1, 1), 0)
+            m.assertEqual(PlayerOverlayLogic.StepChannelIndex(7, 1, 12), 8)
         end function
 
         @describe("comment rows")

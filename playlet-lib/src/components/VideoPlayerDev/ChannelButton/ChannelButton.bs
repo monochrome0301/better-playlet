@@ -1,18 +1,27 @@
 import "pkg:/source/utils/Types.bs"
 
 ' Round channel-logo button: the avatar inside the shared button circle, tinted on focus like its neighbours.
-' No focus or key handling — the coordinator owns both via virtual focus.
+' Multiple channels reuse that circle for up to three overlapping slots; the whole cluster pulses as one focus
+' target. No focus or key handling — the coordinator owns both via virtual focus.
+
+const CHANNEL_BUTTON_SINGLE_WIDTH = 42
+const CHANNEL_BUTTON_SLOT_STRIDE = 26
 
 function Init()
-    m.background = m.top.findNode("background")
     m.anchor = m.top.findNode("anchor")
+    m.single = m.top.findNode("single")
+    m.multi = m.top.findNode("multi")
+    m.background = m.top.findNode("background")
+    m.backgrounds = [m.top.findNode("background0"), m.top.findNode("background1"), m.top.findNode("background2")]
+    m.avatars = [m.top.findNode("avatar0"), m.top.findNode("avatar1"), m.top.findNode("avatar2")]
+    m.slots = [m.top.findNode("slot0"), m.top.findNode("slot1"), m.top.findNode("slot2")]
+    m.moreLabel = m.top.findNode("moreLabel")
     m.nudgeAnim = m.top.findNode("nudgeAnim")
-    ' scale about the button center so the pulse grows evenly.
-    m.anchor.scaleRotateCenter = [m.background.width / 2, m.background.height / 2]
 
     m.top.ObserveField("focused", FuncName(OnFocused))
     m.top.ObserveField("nudge", FuncName(OnNudge))
-    Repaint()
+    m.top.ObserveField("avatarUris", FuncName(OnAvatarsChanged))
+    OnAvatarsChanged()
 end function
 
 function OnFocused() as void
@@ -32,10 +41,59 @@ function Pulse() as void
     m.nudgeAnim.control = "start"
 end function
 
-function Repaint() as void
-    if m.top.focused
-        m.background.blendColor = m.top.focusedBackgroundColor
-    else
-        m.background.blendColor = m.top.backgroundColor
+function OnAvatarsChanged() as void
+    uris = ValidArray(m.top.avatarUris)
+    multi = uris.Count() > 1
+    m.single.visible = not multi
+    m.multi.visible = multi
+
+    if not multi
+        m.top.buttonWidth = CHANNEL_BUTTON_SINGLE_WIDTH
+        m.anchor.scaleRotateCenter = [CHANNEL_BUTTON_SINGLE_WIDTH / 2, CHANNEL_BUTTON_SINGLE_WIDTH / 2]
+        Repaint()
+        return
     end if
+
+    count = uris.Count()
+    slotsShown = count
+    if slotsShown > 3
+        slotsShown = 3
+    end if
+    width = CHANNEL_BUTTON_SINGLE_WIDTH + (slotsShown - 1) * CHANNEL_BUTTON_SLOT_STRIDE
+    m.top.buttonWidth = width
+    m.anchor.scaleRotateCenter = [width / 2, CHANNEL_BUTTON_SINGLE_WIDTH / 2]
+
+    overflow = count > 3
+    for i = 0 to 2
+        visible = i < slotsShown
+        m.slots[i].visible = visible
+        if visible
+            isOverflowSlot = overflow and i = 2
+            m.avatars[i].visible = not isOverflowSlot
+            if isOverflowSlot
+                m.moreLabel.visible = true
+                m.moreLabel.text = "+" + (count - 2).ToStr()
+            else
+                m.avatars[i].uri = ValidString(uris[i])
+                if i = 2
+                    m.moreLabel.visible = false
+                end if
+            end if
+        end if
+    end for
+    Repaint()
+end function
+
+function Repaint() as void
+    tint = m.top.backgroundColor
+    if m.top.focused
+        tint = m.top.focusedBackgroundColor
+        m.moreLabel.color = "#1F1F1FFF"
+    else
+        m.moreLabel.color = "#EBEBEBFF"
+    end if
+    m.background.blendColor = tint
+    for each background in m.backgrounds
+        background.blendColor = tint
+    end for
 end function

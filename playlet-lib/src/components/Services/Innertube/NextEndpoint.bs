@@ -235,27 +235,189 @@ namespace Innertube
                 end if
                 owner = ObjectUtils.Dig(secondary, ["owner", "videoOwnerRenderer"])
                 if IsAssociativeArray(owner)
-                    if StringUtils.IsNullOrEmpty(parsedResponse.authorId)
-                        parsedResponse["authorId"] = ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"])
-                    end if
-                    subCountText = ParseText(owner["subscriberCountText"])
-                    if subCountText <> ""
-                        parsedResponse["authorSubCountText"] = subCountText
-                    end if
-                    thumbnails = ObjectUtils.Dig(owner, ["thumbnail", "thumbnails"])
-                    if IsArray(thumbnails)
-                        for each thumbnail in thumbnails
-                            if IsAssociativeArray(thumbnail)
-                                url = ValidString(thumbnail.url)
-                                if url <> ""
-                                    parsedResponse["authorThumbnail"] = url
-                                end if
-                            end if
-                        end for
+                    channels = ParseOwnerChannels(owner, ValidString(parsedResponse.authorId))
+                    if channels.Count() > 0
+                        parsedResponse["channels"] = channels
+                        ownerChannel = channels[0]
+                        if StringUtils.IsNullOrEmpty(ValidString(parsedResponse.authorId))
+                            parsedResponse["authorId"] = ownerChannel.id
+                        end if
+                        if StringUtils.IsNullOrEmpty(ValidString(parsedResponse.authorSubCountText)) and ownerChannel.metaText <> ""
+                            parsedResponse["authorSubCountText"] = ownerChannel.metaText
+                        end if
+                        if StringUtils.IsNullOrEmpty(ValidString(parsedResponse.authorThumbnail)) and ownerChannel.avatarUri <> ""
+                            parsedResponse["authorThumbnail"] = ownerChannel.avatarUri
+                        end if
+                        if StringUtils.IsNullOrEmpty(ValidString(parsedResponse.author)) and ownerChannel.name <> ""
+                            parsedResponse["author"] = ownerChannel.name
+                        end if
                     end if
                 end if
             end if
         end for
+    end function
+
+    ' Every channel credited on the video: the uploader first, then YouTube's collaborator list in its order.
+    ' The modern owner wraps collaborators in the owner's showDialogCommand; single-owner videos keep the legacy
+    ' browseEndpoint shape and produce a one-element list.
+    function ParseOwnerChannels(owner as object, preferredOwnerId as string) as object
+        legacy = ParseLegacyOwnerChannel(owner)
+        listed = ParseCollaboratorChannels(owner)
+
+        ordered = []
+        if legacy <> invalid
+            ordered.Push(legacy)
+        end if
+        if preferredOwnerId <> ""
+            for each channel in listed
+                if channel.id = preferredOwnerId
+                    ordered.Push(channel)
+                    exit for
+                end if
+            end for
+        end if
+        for each channel in listed
+            ordered.Push(channel)
+        end for
+
+        channels = []
+        seen = {}
+        for each channel in ordered
+            if not seen.DoesExist(channel.id)
+                seen[channel.id] = true
+                channels.Push(channel)
+            end if
+        end for
+        return channels
+    end function
+
+    function ParseLegacyOwnerChannel(owner as object) as dynamic
+        id = ValidString(ObjectUtils.Dig(owner, ["navigationEndpoint", "browseEndpoint", "browseId"]))
+        if id = ""
+            return invalid
+        end if
+        return {
+            id: id
+            name: ChannelText(owner["title"])
+            avatarUri: LastImageSourceUrl(ObjectUtils.Dig(owner, ["thumbnail", "thumbnails"]), "url")
+            metaText: ParseText(owner["subscriberCountText"]).Trim()
+        }
+    end function
+
+    function ParseCollaboratorChannels(owner as object) as object
+        items = CollaboratorListItems(ObjectUtils.Dig(owner, ["navigationEndpoint"]))
+        if items.Count() = 0
+            runs = ObjectUtils.Dig(owner, ["attributedTitle", "commandRuns"])
+            if IsArray(runs)
+                for each commandRun in runs
+                    items = CollaboratorListItems(ObjectUtils.Dig(commandRun, ["onTap", "innertubeCommand"]))
+                    if items.Count() > 0
+                        exit for
+                    end if
+                end for
+            end if
+        end if
+
+        channels = []
+        for each item in items
+            if not IsAssociativeArray(item)
+                continue for
+            end if
+            entry = item["listItemViewModel"]
+            if not IsAssociativeArray(entry)
+                entry = item
+            end if
+            id = CollaboratorChannelId(entry)
+            if id = ""
+                continue for
+            end if
+            name = ChannelText(entry["title"])
+            if name = ""
+                name = id
+            end if
+            metaText = StripBidiMarks(ChannelText(entry["subtitle"])).Replace("  ", " ").Trim()
+            avatarUri = LastImageSourceUrl(ObjectUtils.Dig(entry, ["leadingAccessory", "avatarViewModel", "image", "sources"]), "url")
+            channels.Push({
+                id: id
+                name: name
+                avatarUri: avatarUri
+                metaText: metaText
+            })
+        end for
+        return channels
+    end function
+
+    function CollaboratorListItems(command as object) as object
+        if not IsAssociativeArray(command)
+            return []
+        end if
+        items = ObjectUtils.Dig(command, ["showDialogCommand", "panelLoadingStrategy", "inlineContent", "dialogViewModel", "customContent", "listViewModel", "listItems"])
+        if IsArray(items)
+            return items
+        end if
+        return []
+    end function
+
+    function CollaboratorChannelId(entry as object) as string
+        runs = ObjectUtils.Dig(entry, ["title", "commandRuns"])
+        if IsArray(runs)
+            for each commandRun in runs
+                id = ValidString(ObjectUtils.Dig(commandRun, ["onTap", "innertubeCommand", "browseEndpoint", "browseId"]))
+                if id <> ""
+                    return id
+                end if
+            end for
+        end if
+        return ValidString(ObjectUtils.Dig(entry, ["leadingAccessory", "avatarViewModel", "endpoint", "innertubeCommand", "browseEndpoint", "browseId"]))
+    end function
+
+    function ChannelText(data as dynamic) as string
+        if IsString(data)
+            return data
+        end if
+        if not IsAssociativeArray(data)
+            return ""
+        end if
+        for each key in ["content", "simpleText", "text"]
+            if IsString(data[key])
+                return data[key]
+            end if
+        end for
+        runs = data["runs"]
+        if IsArray(runs)
+            text = ""
+            for each textRun in runs
+                if IsAssociativeArray(textRun)
+                    text += ValidString(textRun["text"])
+                end if
+            end for
+            return text
+        end if
+        return ""
+    end function
+
+    ' Largest source in a thumbnail/source list, skipping empty URLs.
+    function LastImageSourceUrl(sources as dynamic, urlKey as string) as string
+        url = ""
+        if IsArray(sources)
+            for each source in sources
+                if IsAssociativeArray(source)
+                    candidate = ValidString(source[urlKey])
+                    if candidate <> ""
+                        url = candidate
+                    end if
+                end if
+            end for
+        end if
+        return url
+    end function
+
+    ' YouTube wraps localized labels in bidi isolates/marks; they render as stray boxes on Roku labels.
+    function StripBidiMarks(text as string) as string
+        for each code in [&h200E, &h200F, &h202A, &h202B, &h202C, &h202D, &h202E, &h2066, &h2067, &h2068, &h2069]
+            text = text.Replace(Chr(code), "")
+        end for
+        return text
     end function
 
     ' The watch page's chapters: the "Chapters" engagement panel lists one macroMarkersListItemRenderer per

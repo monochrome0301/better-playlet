@@ -6,6 +6,7 @@ import "pkg:/source/utils/Types.bs"
 const ROW_Y = 560
 const BUTTON_WIDTH = 42
 const BUTTON_SPACING = 20
+const CHANNEL_BUTTON_INDEX = 0
 const SCREEN_CENTER_X = 640
 const TRACKBAR_LEFT_X = 68
 const TRACKBAR_RIGHT_X = 1212
@@ -23,6 +24,7 @@ function Init()
         m.top.findNode("SettingsButton")
     ]
     m.playPauseButton = m.buttons[2]
+    m.channelButton = m.buttons[CHANNEL_BUTTON_INDEX]
     m.leftCluster = m.top.findNode("LeftCluster")
     m.centerCluster = m.top.findNode("CenterCluster")
     m.rightCluster = m.top.findNode("RightCluster")
@@ -33,7 +35,16 @@ function Init()
         m.top.ObserveField(field, FuncName(Repaint))
     end for
     m.top.ObserveField("nudge", FuncName(OnNudge))
+    m.channelButton.ObserveField("buttonWidth", FuncName(OnChannelWidthChanged))
     Repaint()
+end function
+
+function OnChannelAvatarsChanged() as void
+    m.channelButton.avatarUris = m.top.channelAvatars
+end function
+
+function OnChannelWidthChanged() as void
+    LayoutClusters()
 end function
 
 ' Forward the nudge to the focused button (an out-of-range focusedIndex indexes to invalid -> no-op).
@@ -56,8 +67,11 @@ function LayoutClusters() as void
 end function
 
 function LayoutButtons(cluster as object) as void
+    x = 0
     for i = 0 to cluster.getChildCount() - 1
-        cluster.getChild(i).translation = [i * (BUTTON_WIDTH + BUTTON_SPACING), 0]
+        button = cluster.getChild(i)
+        button.translation = [x, 0]
+        x += ButtonWidth(button) + BUTTON_SPACING
     end for
 end function
 
@@ -66,7 +80,19 @@ function ClusterWidth(cluster as object) as integer
     if n <= 0
         return 0
     end if
-    return n * BUTTON_WIDTH + (n - 1) * BUTTON_SPACING
+    width = (n - 1) * BUTTON_SPACING
+    for i = 0 to n - 1
+        width += ButtonWidth(cluster.getChild(i))
+    end for
+    return width
+end function
+
+' The channel button grows into an avatar cluster for collaborations; the other buttons stay 42px.
+function ButtonWidth(button as object) as integer
+    if button <> invalid and button.id = "ChannelButton" and button.hasField("buttonWidth")
+        return button.buttonWidth
+    end if
+    return BUTTON_WIDTH
 end function
 
 function Repaint() as void

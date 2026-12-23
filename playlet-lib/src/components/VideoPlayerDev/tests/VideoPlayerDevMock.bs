@@ -63,6 +63,9 @@ function TestSetup() as void
     m.top.appController = createObject("roSGNode", "Node")
     m.top.webServer = createObject("roSGNode", "Node")
     m.top.innertube = createObject("roSGNode", "Node")
+    profilesService = createObject("roSGNode", "Node")
+    profilesService.addField("currentProfile", "assocarray", false)
+    m.top.profilesService = profilesService
 
     ' AutoBind aliases bound interface fields onto m.<name>; do it manually here (coordinator + Lounge read m.*).
     m.container = m.top.container
@@ -75,6 +78,7 @@ function TestSetup() as void
     m.appController = m.top.appController
     m.webServer = m.top.webServer
     m.innertube = m.top.innertube
+    m.profilesService = m.top.profilesService
 
     ' OnNodeReady re-registers the device-field observers; unobserve-first for the same reason as the
     ' nudge counter above — stacked observers fire a handler once per prior TestSetup on every write,
@@ -92,6 +96,7 @@ function TestSetup() as void
         m.liveChatList.unobserveField(overlayField)
         m.relatedVideos.unobserveField(overlayField)
     end for
+    m.playerMenu.unobserveField("channelStep")
     m.videoDetails.unobserveField("closed")
     m.commentDetail.unobserveField("closed")
     m.commentReplies.unobserveField("selected")
@@ -305,6 +310,74 @@ end function
 ' TestOpenMenu — the playback settings overlay's open transition, minus a real remote.
 function TestOpenMenu() as void
     OpenMenu()
+end function
+
+function TestSetProfile(profile as object) as void
+    m.profilesService.currentProfile = profile
+end function
+
+function TestChannelSnapshot() as object
+    titles = []
+    values = []
+    for each row in ValidArray(m.playerMenu.rows)
+        if IsAssociativeArray(row)
+            titles.Push(ValidString(row.title))
+            values.Push(ValidString(row.value))
+        end if
+    end for
+    pendingChannelId = ""
+    if m.pendingChannel <> invalid and m.pendingChannel.hasField("authorId")
+        pendingChannelId = ValidString(m.pendingChannel.authorId)
+    end if
+    return {
+        menuLevel: m.menuLevel
+        index: m.channelIndex
+        channelCount: m.channels.Count()
+        selectedId: CurrentChannelId()
+        title: m.playerMenu.title
+        subtitle: m.playerMenu.headerSubtitle
+        headerIndex: m.playerMenu.headerChannelIndex
+        headerAvatars: ValidArray(m.playerMenu.headerChannelAvatars)
+        rowTitles: titles
+        rowValues: values
+        statuses: m.channelStatuses
+        jobCount: m.channelJobs.Count()
+        pendingChannelId: pendingChannelId
+    }
+end function
+
+function TestClearPendingChannel() as void
+    if m.pendingChannel <> invalid
+        m.pendingChannel.UnobserveField("loadState")
+        m.pendingChannel = invalid
+    end if
+end function
+
+function TestFindChannelJob(channelId as string, purpose as string) as object
+    for each job in m.channelJobs
+        if job.channelId = channelId and job.purpose = purpose
+            return job
+        end if
+    end for
+    return invalid
+end function
+
+function TestCompleteChannelJob(callback as object, success as boolean, isSubscribed as boolean) as void
+    if callback = invalid
+        return
+    end if
+    callback.isSubscribed = isSubscribed
+    event = {
+        jobCallback: callback
+        jobInfo: { success: success, cancel: false, error: "", data: invalid }
+        getRoSGNode: function() as dynamic
+            return m.jobCallback
+        end function
+        getInfo: function() as object
+            return m.jobInfo
+        end function
+    }
+    OnChannelJobDone(event)
 end function
 
 ' TestShowComments - the comments overlay's open transition, minus the fetch job.

@@ -38,6 +38,21 @@ namespace Tests
             m.assertEqual(m.top.findNode("LeftCluster").translation[0], 68.0)
             m.assertEqual(m.top.findNode("CenterCluster").translation[0], 619.0)
             m.assertEqual(m.top.findNode("RightCluster").translation[0], 984.0)
+            m.assertEqual(m.top.findNode("DescriptionButton").translation[0], 62.0)
+        end function
+
+        @it("repositions the description shortcut after a multi-channel avatar cluster")
+        function _()
+            m.top.channelAvatars = ["https://a", "https://b", "https://c"]
+            channel = m.top.findNode("ChannelButton")
+            m.assertEqual(channel.buttonWidth, 94)
+            m.assertEqual(channel.avatarUris.Count(), 3)
+            m.assertEqual(m.top.findNode("DescriptionButton").translation[0], 114.0, "94px channel button + 20px spacing")
+            m.assertEqual(m.top.findNode("CenterCluster").translation[0], 619.0, "the centered cluster does not move")
+
+            m.top.channelAvatars = ["https://a"]
+            m.assertEqual(channel.buttonWidth, 42)
+            m.assertEqual(m.top.findNode("DescriptionButton").translation[0], 62.0)
         end function
 
         @describe("virtual-focus highlight")

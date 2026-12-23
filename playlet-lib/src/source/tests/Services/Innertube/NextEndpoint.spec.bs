@@ -110,6 +110,125 @@ namespace Tests
             m.assertEqual(fromPlayer.authorThumbnail, "https://big")
         end function
 
+        @it("reads every collaborator from the owner's inline channel list, owner first")
+        function _()
+            secondary = {
+                owner: {
+                    videoOwnerRenderer: {
+                        navigationEndpoint: {
+                            showDialogCommand: {
+                                panelLoadingStrategy: {
+                                    inlineContent: {
+                                        dialogViewModel: {
+                                            customContent: {
+                                                listViewModel: {
+                                                    listItems: [
+                                                        m.Collaborator("UCa", "KSI", "@KSI • 19.4M subscribers", "https://a")
+                                                        m.Collaborator("UCb", "Darkest Man", "@darkestman2128 • 991K subscribers", "https://b")
+                                                        m.Collaborator("UCc", "Harry Pinero", "@HarryPineroTV • 953K subscribers", "https://c")
+                                                    ]
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            parsed = {}
+            Innertube.AddVideoDetailsFromNextResponse(m.Payload(invalid, secondary), parsed)
+            m.assertEqual(parsed.channels.Count(), 3)
+            m.assertEqual(parsed.channels[0].id, "UCa")
+            m.assertEqual(parsed.channels[0].name, "KSI")
+            m.assertEqual(parsed.channels[0].metaText, "@KSI • 19.4M subscribers")
+            m.assertEqual(parsed.channels[1].name, "Darkest Man")
+            m.assertEqual(parsed.channels[2].id, "UCc")
+            m.assertEqual(parsed.authorId, "UCa", "the first credited channel fills a missing owner id")
+            m.assertEqual(parsed.authorThumbnail, "https://a")
+        end function
+
+        @it("promotes the uploader, removes duplicate channels and drops entries without a channel id")
+        function _()
+            secondary = {
+                owner: {
+                    videoOwnerRenderer: {
+                        navigationEndpoint: {
+                            showDialogCommand: m.CollaboratorsDialog([
+                                m.Collaborator("UCguest", "Guest", "@guest • 2K subscribers", "https://guest")
+                                m.Collaborator("UCowner", "Uploader", "@uploader • 10K subscribers", "https://owner2")
+                                m.Collaborator("", "No id", "@none", "https://none")
+                                m.Collaborator("UCguest", "Guest again", "@guest • 2K subscribers", "https://guest2")
+                            ])
+                        }
+                    }
+                }
+            }
+
+            parsed = { authorId: "UCowner", authorThumbnail: "https://owner", authorSubCountText: "10K subscribers", author: "Uploader" }
+            Innertube.AddVideoDetailsFromNextResponse(m.Payload(invalid, secondary), parsed)
+            m.assertEqual(parsed.channels.Count(), 2)
+            m.assertEqual(parsed.channels[0].id, "UCowner")
+            m.assertEqual(parsed.channels[0].name, "Uploader")
+            m.assertEqual(parsed.channels[0].metaText, "@uploader • 10K subscribers")
+            m.assertEqual(parsed.channels[1].id, "UCguest")
+            m.assertEqual(parsed.channels[1].name, "Guest")
+        end function
+
+        @it("keeps a single-owner video as a one-channel list")
+        function _()
+            secondary = {
+                owner: {
+                    videoOwnerRenderer: {
+                        navigationEndpoint: { browseEndpoint: { browseId: "UConly" } }
+                        title: { runs: [{ text: "Only Channel" }] }
+                        thumbnail: { thumbnails: [{ url: "https://only" }] }
+                        subscriberCountText: { simpleText: "1.2M subscribers" }
+                    }
+                }
+            }
+            parsed = {}
+            Innertube.AddVideoDetailsFromNextResponse(m.Payload(invalid, secondary), parsed)
+            m.assertEqual(parsed.channels.Count(), 1)
+            m.assertEqual(parsed.channels[0].id, "UConly")
+            m.assertEqual(parsed.channels[0].name, "Only Channel")
+            m.assertEqual(parsed.channels[0].avatarUri, "https://only")
+            m.assertEqual(parsed.channels[0].metaText, "1.2M subscribers")
+        end function
+
+        ' One raw listItemViewModel entry as the watch page's collaborator dialog sends it.
+        function Collaborator(id as string, name as string, subtitle as string, avatar as string) as object
+            textRun = { startIndex: 0, length: name.Len() }
+            if id <> ""
+                textRun["onTap"] = { innertubeCommand: { browseEndpoint: { browseId: id } } }
+            end if
+            entry = {
+                title: { content: name, commandRuns: [textRun] }
+                subtitle: { content: Chr(&h200E) + Chr(&h2066) + subtitle + Chr(&h2069) }
+                leadingAccessory: { avatarViewModel: { image: { sources: [{ url: avatar }] } } }
+            }
+            if id = ""
+                entry["leadingAccessory"] = invalid
+            end if
+            return { listItemViewModel: entry }
+        end function
+
+        function CollaboratorsDialog(items as object) as object
+            return {
+                panelLoadingStrategy: {
+                    inlineContent: {
+                        dialogViewModel: {
+                            customContent: {
+                                listViewModel: { listItems: items }
+                            }
+                        }
+                    }
+                }
+            }
+        end function
+
         @it("reads the description's video and channel links, skipping chapters and playlists")
         function _()
             content = "video link UCabc"

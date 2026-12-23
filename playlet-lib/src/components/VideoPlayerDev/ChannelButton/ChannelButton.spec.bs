@@ -15,6 +15,42 @@ namespace Tests
             m.assertEqual(m.top.findNode("avatar").uri, "https://example.com/avatar.jpg")
         end function
 
+        @describe("collaboration cluster")
+
+        @it("shows overlapping avatars for two or three channels inside the same single focus target")
+        function _()
+            m.top.avatarUris = ["https://a", "https://b"]
+            m.assertFalse(m.top.findNode("single").visible)
+            m.assertTrue(m.top.findNode("multi").visible)
+            m.assertEqual(m.top.buttonWidth, 68)
+            m.assertEqual(m.top.findNode("slot2").visible, false)
+            m.assertEqual(m.top.findNode("avatar0").uri, "https://a")
+            m.assertEqual(m.top.findNode("avatar1").uri, "https://b")
+
+            m.top.avatarUris = ["https://a", "https://b", "https://c"]
+            m.assertEqual(m.top.buttonWidth, 94)
+            m.assertTrue(m.top.findNode("slot2").visible)
+            m.assertTrue(m.top.findNode("avatar2").visible)
+            m.assertFalse(m.top.findNode("moreLabel").visible)
+            m.assertEqual(m.top.findNode("avatar2").uri, "https://c")
+        end function
+
+        @it("turns the third slot into a +N chip past three channels")
+        function _()
+            m.top.avatarUris = ["https://a", "https://b", "https://c", "https://d", "https://e"]
+            m.assertEqual(m.top.buttonWidth, 94)
+            m.assertFalse(m.top.findNode("avatar2").visible)
+            m.assertTrue(m.top.findNode("moreLabel").visible)
+            m.assertEqual(m.top.findNode("moreLabel").text, "+3")
+            m.assertEqual(m.top.findNode("avatar0").uri, "https://a")
+            m.assertEqual(m.top.findNode("avatar1").uri, "https://b")
+
+            m.top.avatarUris = ["https://a"]
+            m.assertTrue(m.top.findNode("single").visible)
+            m.assertFalse(m.top.findNode("multi").visible)
+            m.assertEqual(m.top.buttonWidth, 42)
+        end function
+
         @describe("focus tint")
 
         @it("resting uses the dark circle; focus inverts it, leaving a ring around the avatar")

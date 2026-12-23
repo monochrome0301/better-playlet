@@ -1476,6 +1476,171 @@ namespace Tests
             m.top.content = invalid
         end function
 
+        @it("steps through every credited channel with the arrow keys and opens the selected one")
+        function _()
+            content = CreateObject("roSGNode", "Node")
+            content.addFields({ title: "A collaboration", videoId: "current" })
+            content.addField("metadata", "assocarray")
+            content.metadata = {
+                videoId: "current"
+                channels: [
+                    { id: "UCa", name: "KSI", avatarUri: "https://a", metaText: "@KSI • 19.4M subscribers" }
+                    { id: "UCb", name: "Darkest Man", avatarUri: "https://b", metaText: "@darkestman2128 • 991K subscribers" }
+                    { id: "UCc", name: "Harry Pinero", avatarUri: "https://c", metaText: "@HarryPineroTV • 953K subscribers" }
+                ]
+            }
+            m.top.content = content
+
+            m.top.callFunc("TestKey", RemoteKeys.Up, true)
+            m.top.callFunc("TestKey", RemoteKeys.Up, true)
+            m.top.callFunc("TestKey", RemoteKeys.Left, true)
+            m.top.callFunc("TestKey", RemoteKeys.Left, true)
+            m.top.callFunc("TestKey", RemoteKeys.Ok, true)
+            menu = m.top.findNode("playerMenu")
+
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.channelCount, 3)
+            m.assertEqual(snap.selectedId, "UCa")
+            m.assertEqual(snap.title, "KSI")
+            m.assertEqual(snap.subtitle, "@KSI • 19.4M subscribers")
+            m.assertEqual(snap.headerAvatars.Count(), 3)
+
+            menu.channelStep = 1
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.index, 1)
+            m.assertEqual(snap.selectedId, "UCb")
+            m.assertEqual(snap.title, "Darkest Man")
+            m.assertEqual(snap.subtitle, "@darkestman2128 • 991K subscribers")
+            m.assertEqual(snap.headerIndex, 1)
+
+            menu.channelStep = 1
+            menu.channelStep = 1
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.selectedId, "UCa", "Right wraps from the last creator to the first")
+
+            menu.channelStep = -1
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.selectedId, "UCc", "Left wraps from the first creator to the last")
+
+            ' no profile: the single row opens the selected channel, not the uploader
+            menu.selected = { index: 0 }
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.menuLevel, PlayerOverlayLogic.Level.None)
+            m.assertEqual(snap.pendingChannelId, "UCc")
+            m.top.callFunc("TestClearPendingChannel")
+            m.top.findNode("autoHide").control = "stop"
+            m.top.content = invalid
+        end function
+
+        @it("keeps subscription state and actions per channel while switching")
+        function _()
+            m.top.callFunc("TestSetProfile", { type: "youtube", authState: "ok" })
+            content = CreateObject("roSGNode", "Node")
+            content.addFields({ title: "A collaboration", videoId: "current" })
+            content.addField("metadata", "assocarray")
+            content.metadata = {
+                videoId: "current"
+                channels: [
+                    { id: "UCa", name: "KSI", avatarUri: "https://a", metaText: "@KSI • 19.4M subscribers" }
+                    { id: "UCb", name: "Darkest Man", avatarUri: "https://b", metaText: "@darkestman2128 • 991K subscribers" }
+                ]
+            }
+            m.top.content = content
+
+            m.top.callFunc("TestKey", RemoteKeys.Up, true)
+            m.top.callFunc("TestKey", RemoteKeys.Up, true)
+            m.top.callFunc("TestKey", RemoteKeys.Left, true)
+            m.top.callFunc("TestKey", RemoteKeys.Left, true)
+            m.top.callFunc("TestKey", RemoteKeys.Ok, true)
+            menu = m.top.findNode("playerMenu")
+
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.jobCount, 2, "both channels' subscription states are requested on open")
+            m.assertEqual(snap.rowValues[0], "pending")
+            m.assertEqual(snap.rowTitles[0], Tr(Locale.PlaybackMenu.CheckingSubscription))
+
+            jobA = m.top.callFunc("TestFindChannelJob", "UCa", "status")
+            jobB = m.top.callFunc("TestFindChannelJob", "UCb", "status")
+            m.assertTrue(jobA <> invalid and jobB <> invalid)
+            m.top.callFunc("TestCompleteChannelJob", jobA, true, false)
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.statuses["UCa"], "unsubscribed")
+            m.assertEqual(snap.rowValues[0], "subscribe")
+            m.assertEqual(snap.statuses["UCb"], "checking", "A's answer does not touch B")
+
+            menu.channelStep = 1
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.selectedId, "UCb")
+            m.assertEqual(snap.rowValues[0], "pending")
+            m.top.callFunc("TestCompleteChannelJob", jobB, true, true)
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.rowValues[0], "unsubscribe")
+
+            ' subscribe A, switch to B before the answer, then finish A in the background
+            menu.channelStep = -1
+            menu.selected = { index: 0 }
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.statuses["UCa"], "subscribing")
+            m.assertEqual(snap.rowValues[0], "pending")
+            m.assertEqual(snap.rowTitles[0], Tr(Locale.PlaybackMenu.Subscribing))
+            actionA = m.top.callFunc("TestFindChannelJob", "UCa", "action")
+            m.assertTrue(actionA <> invalid)
+            m.assertEqual(actionA.subscribe, true)
+            menu.channelStep = 1
+            m.top.callFunc("TestCompleteChannelJob", actionA, true, false)
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.selectedId, "UCb", "the selection stays on B while A finishes")
+            m.assertEqual(snap.statuses["UCa"], "subscribed")
+            m.assertEqual(snap.rowValues[0], "unsubscribe", "B's row is unchanged")
+            menu.channelStep = -1
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.rowValues[0], "unsubscribe", "returning to A shows its updated state")
+
+            m.top.callFunc("TestKey", RemoteKeys.Back, true)
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.channelCount, 0, "closing clears the channel menu state")
+            m.top.findNode("autoHide").control = "stop"
+            m.top.content = invalid
+        end function
+
+        @it("closing the channel menu cancels its status checks and ignores late results")
+        function _()
+            m.top.callFunc("TestSetProfile", { type: "youtube", authState: "ok" })
+            content = CreateObject("roSGNode", "Node")
+            content.addFields({ title: "A collaboration", videoId: "current" })
+            content.addField("metadata", "assocarray")
+            content.metadata = {
+                videoId: "current"
+                channels: [
+                    { id: "UCa", name: "KSI", avatarUri: "https://a", metaText: "1M subscribers" }
+                    { id: "UCb", name: "Darkest Man", avatarUri: "https://b", metaText: "2M subscribers" }
+                ]
+            }
+            m.top.content = content
+
+            m.top.callFunc("TestKey", RemoteKeys.Up, true)
+            m.top.callFunc("TestKey", RemoteKeys.Up, true)
+            m.top.callFunc("TestKey", RemoteKeys.Left, true)
+            m.top.callFunc("TestKey", RemoteKeys.Left, true)
+            m.top.callFunc("TestKey", RemoteKeys.Ok, true)
+            lateJob = m.top.callFunc("TestFindChannelJob", "UCa", "status")
+            m.assertTrue(lateJob <> invalid)
+            m.assertEqual(m.top.callFunc("TestChannelSnapshot").jobCount, 2)
+
+            m.top.callFunc("TestKey", RemoteKeys.Back, true)
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.menuLevel, PlayerOverlayLogic.Level.None)
+            m.assertEqual(snap.jobCount, 0, "status reads are dropped when the menu closes")
+            m.assertTrue(snap.statuses.Count() = 0)
+
+            m.top.callFunc("TestCompleteChannelJob", lateJob, true, true)
+            snap = m.top.callFunc("TestChannelSnapshot")
+            m.assertEqual(snap.channelCount, 0)
+            m.assertTrue(snap.statuses.Count() = 0, "a late status answer does not repopulate closed state")
+            m.top.findNode("autoHide").control = "stop"
+            m.top.content = invalid
+        end function
+
         ' An overlay state that says open with nothing on screen must not own the remote: swallowing Back there
         ' is an app with no way out, and it is what "the settings button gets the app stuck" looks like.
         @it("a half-finished overlay open cannot own the remote")
@@ -1498,7 +1663,7 @@ namespace Tests
         function _()
             classified = {}
             ' bound deps (AutoBind interface aliases) + the test stub's own copies.
-            for each name in ["container", "jobQueue", "preferences", "invidious", "videoQueue", "loungeService", "notifications", "appController", "webServer", "innertube"]
+            for each name in ["container", "jobQueue", "preferences", "invidious", "videoQueue", "loungeService", "notifications", "appController", "webServer", "innertube", "profilesService"]
                 classified[name] = "dep"
             end for
             ' controllers (plain .bs class instances).
@@ -1506,19 +1671,19 @@ namespace Tests
                 classified[name] = "controller"
             end for
             ' cached child nodes / timers / animations / reusable helpers (structure, not state).
-            for each name in ["chrome", "titleLabel", "secondaryTitleLabel", "clock", "bifDisplay", "trickPlayBar", "spinner", "largePause", "buttonRow", "fullScreenHint", "autoHide", "transportTimer", "liveBadgeHold", "liveEdgeClock", "liveChatTimer", "fullScreenHintTimer", "chromeFadeIn", "chromeFadeOut", "minimize", "nowDateTime", "playerMenu", "commentsList", "liveChatList", "commentDetail", "commentReplies", "videoDetails", "relatedVideos", "channelStatusNode"]
+            for each name in ["chrome", "titleLabel", "secondaryTitleLabel", "clock", "bifDisplay", "trickPlayBar", "spinner", "largePause", "buttonRow", "fullScreenHint", "autoHide", "transportTimer", "liveBadgeHold", "liveEdgeClock", "liveChatTimer", "sleepTimer", "fullScreenHintTimer", "chromeFadeIn", "chromeFadeOut", "minimize", "nowDateTime", "playerMenu", "commentsList", "liveChatList", "commentDetail", "commentReplies", "videoDetails", "relatedVideos", "dearrowIcon"]
                 classified[name] = "node"
             end for
             ' in-flight job handles.
-            for each name in ["videoContentJob", "sponsorBlockSegmentsJob", "returnYouTubeDislikeJob", "markVideoWatchedJob", "commentsJob", "liveChatJob", "relatedJob", "channelStatusJob"]
+            for each name in ["videoContentJob", "sponsorBlockSegmentsJob", "returnYouTubeDislikeJob", "dearrowJob", "markVideoWatchedJob", "commentsJob", "liveChatJob", "relatedJob"]
                 classified[name] = "job"
             end for
             ' STATE AXES — discrete coordinator state; each needs its transitions covered by a seam test.
-            for each name in ["chromeMode", "focusTarget", "focusedButton", "armedTimerId", "menuLevel", "commentsOpen", "liveChatOpen", "relatedOpen"]
+            for each name in ["chromeMode", "focusTarget", "focusedButton", "armedTimerId", "menuLevel", "commentsOpen", "liveChatOpen", "relatedOpen", "channelIndex", "channelSession"]
                 classified[name] = "axis"
             end for
             ' flags / scratch — one-shot latches and counters with a single consuming path.
-            for each name in ["onCloseCalled", "ignoreNextFinished", "videoPlayedSuccessfully", "firstFrameSeen", "showFullScreenHint", "repauseAfterSeek", "loadingSetSeekMs", "watchTimeMarker", "reportWatchTime", "errorDialogNode", "lastCommitSeq", "lastFinishSeq", "liveAstSeconds", "liveFallbackEdgeMs", "liveFallbackAtSeconds", "liveBadgeHoldActive", "menuRows", "qualityOverride", "selectedSubtitleTrack", "selectedAudioTrack", "reloadPositionMs", "sourceContentNode", "commentsData", "commentsRows", "commentsCount", "commentsContinuation", "commentsHasMore", "commentsVideoId", "commentsJobKind", "commentsJobIndex", "commentRepliesComment", "liveChatRows", "liveChatContinuation", "liveChatVideoId", "relatedItems", "relatedContinuation", "relatedHasMore", "relatedLoading", "pendingChannel", "rydVotes", "channelSubscribed", "channelStatusAuthorId"]
+            for each name in ["onCloseCalled", "ignoreNextFinished", "videoPlayedSuccessfully", "firstFrameSeen", "showFullScreenHint", "repauseAfterSeek", "loadingSetSeekMs", "watchTimeMarker", "reportWatchTime", "errorDialogNode", "lastCommitSeq", "lastFinishSeq", "liveAstSeconds", "liveFallbackEdgeMs", "liveFallbackAtSeconds", "liveBadgeHoldActive", "menuRows", "qualityOverride", "selectedSubtitleTrack", "selectedAudioTrack", "reloadPositionMs", "sourceContentNode", "commentsData", "commentsRows", "commentsCount", "commentsContinuation", "commentsHasMore", "commentsSorts", "commentsSortIndex", "commentsVideoId", "commentsJobKind", "commentsJobIndex", "commentRepliesComment", "liveChatRows", "liveChatContinuation", "liveChatVideoId", "relatedItems", "relatedContinuation", "relatedHasMore", "relatedLoading", "pendingChannel", "rydVotes", "dearrowResult", "chapters", "loopEnabled", "sleepTimerMinutes", "playlistPickerRequested", "channels", "channelStatuses", "channelJobs", "channelVideoId"]
                 classified[name] = "flag"
             end for
             ' NOT coordinator state — node-scope + test-environment entries, pinned EXPLICITLY (no hidden

@@ -10,21 +10,39 @@
         <field id="selected" type="assocarray" alwaysNotify="true" />
         <field id="closed" type="boolean" alwaysNotify="true" />
         <!-- Channel menus add the channel's avatar and subscriber count under the title; the list drops to
-             make room. -->
+             make room. With more than one channel the header becomes a non-focusable avatar strip and
+             Left/Right report a creator step through channelStep. -->
         <field id="headerVisible" type="boolean" value="false" onChange="OnHeaderChanged" />
         <field id="headerAvatarUri" type="uri" onChange="OnHeaderChanged" />
         <field id="headerSubtitle" type="string" onChange="OnHeaderChanged" />
+        <field id="headerChannelAvatars" type="array" onChange="OnHeaderChanged" />
+        <field id="headerChannelIndex" type="integer" value="0" onChange="OnHeaderChanged" />
+        <field id="channelStep" type="integer" alwaysNotify="true" />
+        <function name="OnKeyEvent" />
     </interface>
     <children>
         <Rectangle id="scrim" width="1280" height="720" color="0x000000" opacity="0.72" />
         <Rectangle id="panel" width="620" height="500" translation="[330,110]" color="0x1F1F1F" opacity="0.97" />
         <Label id="titleLabel" translation="[370,140]" width="540" height="44"
             font="font:MediumBoldSystemFont" color="0xFEFEFEFF" />
-        <Group id="header" translation="[360,196]" visible="false">
-            <CirclePoster id="headerAvatar" width="48" height="48"
+        <Group id="header" translation="[360,190]" visible="false">
+            <CirclePoster id="headerAvatar" width="72" height="72"
                 failedBitmapUri="pkg:/images/icons/user-200.png" />
-            <Label id="subCountLabel" translation="[60,12]" width="480" height="24"
+            <Label id="subCountLabel" translation="[86,24]" width="474" height="24"
                 font="font:SmallestSystemFont" color="0xB0B0B0FF" />
+        </Group>
+        <Group id="channelHeader" translation="[360,188]" visible="false">
+            <Label id="channelMetaLabel" translation="[0,0]" width="450" height="24"
+                font="font:SmallestSystemFont" color="0xB0B0B0FF" />
+            <Label id="channelCountLabel" translation="[460,0]" width="100" height="24" horizAlign="right"
+                font="font:SmallestSystemFont" color="0x9A9A9AFF" />
+            <Label id="leftArrow" translation="[0,28]" width="30" height="64"
+                font="font:MediumBoldSystemFont" color="0xCFCFCFFF" horizAlign="center" vertAlign="center" />
+            <Group id="avatarRail" translation="[40,28]" />
+            <Label id="rightArrow" translation="[530,28]" width="30" height="64"
+                font="font:MediumBoldSystemFont" color="0xCFCFCFFF" horizAlign="center" vertAlign="center" />
+            <Label id="changeHint" translation="[0,96]" width="560" height="20" horizAlign="center"
+                font="font:SmallestSystemFont" color="0x8D8D8DFF" />
         </Group>
         <CheckList id="optionsList" translation="[360,200]" itemSize="[560,54]"
             font="font:SmallestSystemFont" numRows="7" vertFocusAnimationStyle="floatingFocus"

@@ -1,4 +1,5 @@
 ' PlayerMenu @SGNode suite — the channel header (avatar + subscriber count) and the room it makes for itself.
+import "pkg:/source/utils/RemoteKeys.bs"
 
 namespace Tests
 
@@ -24,8 +25,74 @@ namespace Tests
             m.assertTrue(m.top.findNode("header").visible)
             m.assertEqual(m.top.findNode("headerAvatar").uri, "https://avatar")
             m.assertEqual(m.top.findNode("subCountLabel").text, "1.2M subscribers")
-            m.assertEqual(m.top.findNode("optionsList").translation[1], 254.0)
+            m.assertEqual(m.top.findNode("headerAvatar").width, 72)
+            m.assertEqual(m.top.findNode("headerAvatar").height, 72)
+            m.assertEqual(m.top.findNode("optionsList").translation[1], 274.0)
             m.assertEqual(m.top.findNode("panel").height, 554)
+        end function
+
+        @it("shows every channel avatar for a collaboration, highlighting the selected one")
+        function _()
+            m.top.title = "Darkest Man"
+            m.top.headerSubtitle = "@darkestman2128 • 991K subscribers"
+            m.top.headerChannelAvatars = ["https://a", "https://b", "https://c"]
+            m.top.headerChannelIndex = 1
+            m.top.headerVisible = true
+
+            m.assertFalse(m.top.findNode("header").visible)
+            m.assertTrue(m.top.findNode("channelHeader").visible)
+            m.assertEqual(m.top.findNode("channelCountLabel").text, "2/3")
+            m.assertEqual(m.top.findNode("changeHint").text, Tr(Locale.PlaybackMenu.ChangeCreatorHint))
+            rail = m.top.findNode("avatarRail")
+            m.assertEqual(rail.getChildCount(), 3)
+            m.assertEqual(rail.getChild(1).getChild(1).uri, "https://b")
+            m.assertTrue(rail.getChild(1).getChild(0).visible, "the selected avatar gets the white backing ring")
+            m.assertFalse(rail.getChild(0).getChild(0).visible)
+            m.assertEqual(rail.getChild(1).opacity, 1.0)
+            m.assertEqual(rail.getChild(0).opacity, 0.5)
+            m.assertEqual(rail.getChild(0).getChild(0).width, 64)
+            m.assertEqual(rail.getChild(1).getChild(1).width, 52)
+            m.assertEqual(rail.getChild(0).getChild(1).width, 42)
+            m.assertEqual(m.top.findNode("optionsList").translation[1], 312.0)
+            m.assertEqual(m.top.findNode("panel").height, 588)
+
+            m.top.headerChannelIndex = 2
+            m.assertEqual(m.top.findNode("channelCountLabel").text, "3/3")
+            m.assertTrue(rail.getChild(2).getChild(0).visible)
+            m.assertFalse(rail.getChild(1).getChild(0).visible)
+            m.assertEqual(rail.getChildCount(), 3, "the rail is reused while the visible window is unchanged")
+        end function
+
+        @it("windows more than seven creators around the selected one")
+        function _()
+            avatars = []
+            for i = 0 to 11
+                avatars.Push("https://" + i.ToStr())
+            end for
+            m.top.headerChannelAvatars = avatars
+            m.top.headerChannelIndex = 11
+            m.top.headerVisible = true
+
+            rail = m.top.findNode("avatarRail")
+            m.assertEqual(rail.getChildCount(), 7)
+            m.assertEqual(rail.getChild(6).getChild(1).uri, "https://11")
+            m.assertEqual(rail.getChild(0).getChild(1).uri, "https://5", "the window slides with the selection")
+            m.assertTrue(rail.getChild(6).getChild(0).visible)
+            m.assertEqual(m.top.findNode("channelCountLabel").text, "12/12")
+        end function
+
+        @it("Left/Right report creator steps only while a multi-channel header is open")
+        function _()
+            m.top.headerChannelAvatars = ["https://a", "https://b"]
+            m.top.headerVisible = true
+            m.assertTrue(m.top.callFunc("OnKeyEvent", RemoteKeys.Right, true))
+            m.assertEqual(m.top.channelStep, 1)
+            m.assertTrue(m.top.callFunc("OnKeyEvent", RemoteKeys.Left, true))
+            m.assertEqual(m.top.channelStep, -1)
+
+            m.top.headerChannelAvatars = ["https://a"]
+            m.assertFalse(m.top.callFunc("OnKeyEvent", RemoteKeys.Right, true), "a single channel keeps Left/Right unhandled")
+            m.assertEqual(m.top.channelStep, -1)
         end function
 
         @describe("option checkboxes")
