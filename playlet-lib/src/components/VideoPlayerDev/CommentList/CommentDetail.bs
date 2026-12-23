@@ -1,3 +1,4 @@
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/source/utils/FocusManagement.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
 import "pkg:/source/utils/Types.bs"
@@ -25,7 +26,18 @@ function Init()
     if gifLabel <> invalid
         gifLabel.text = "GIF ·"
     end if
+    m.scrim = m.top.findNode("scrim")
+    m.authorLabel = m.top.findNode("authorLabel")
+    m.fadeAnim = m.top.findNode("fadeAnim")
+    m.showAnim = m.top.findNode("showAnim")
+    m.detailScrimOpacity = m.top.findNode("detailScrimOpacity")
+    m.detailAuthorSlide = m.top.findNode("detailAuthorSlide")
+    m.detailPagesOpacity = m.top.findNode("detailPagesOpacity")
+    m.detailPagesSlide = m.top.findNode("detailPagesSlide")
+    m.detailImageOpacity = m.top.findNode("detailImageOpacity")
+    m.detailImageSlide = m.top.findNode("detailImageSlide")
     m.top.ObserveField("visible", FuncName(OnReaderVisibleChange))
+    ResetShowState()
     OnAuthorSet()
 end function
 
@@ -105,10 +117,38 @@ function OnImageSet() as void
 end function
 
 ' The reader is hidden while its layer is covered or closed; pause the animation instead of decoding offscreen.
+' Coming on screen plays the entrance animation; going off screen stops it and resets to the hidden start.
 function OnReaderVisibleChange() as void
     if m.commentImage <> invalid
         m.commentImage.active = m.top.visible
     end if
+    if m.top.visible
+        PlayShowAnim()
+    else
+        AnimationUtils.Stop(m.fadeAnim)
+        AnimationUtils.Stop(m.showAnim)
+        ResetShowState()
+    end if
+end function
+
+function PlayShowAnim() as void
+    AnimationUtils.SetFloat(m.detailScrimOpacity, m.scrim.opacity, 0.9)
+    AnimationUtils.SetVector2D(m.detailAuthorSlide, m.authorLabel.translation, [80.0, 64.0])
+    AnimationUtils.SetFloat(m.detailPagesOpacity, m.pages.opacity, 1.0)
+    AnimationUtils.SetVector2D(m.detailPagesSlide, m.pages.translation, [80.0, 164.0])
+    AnimationUtils.SetFloat(m.detailImageOpacity, m.imageArea.opacity, 1.0)
+    AnimationUtils.SetVector2D(m.detailImageSlide, m.imageArea.translation, [720.0, 164.0])
+    AnimationUtils.Start(m.fadeAnim)
+    AnimationUtils.Start(m.showAnim)
+end function
+
+function ResetShowState() as void
+    m.scrim.opacity = 0.0
+    m.authorLabel.translation = [80.0, 40.0]
+    m.pages.opacity = 0.0
+    m.pages.translation = [80.0, 200.0]
+    m.imageArea.opacity = 0.0
+    m.imageArea.translation = [720.0, 200.0]
 end function
 
 ' The full comment split into screen-sized pages. Pure string math — no text measurement: each page takes

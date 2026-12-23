@@ -35,29 +35,37 @@ namespace Tests
             m.assertEqual(ph.translation[0], 566.0) ' fillW - 6
         end function
 
-        @it("uses the cursor (not position) and raises the handle while scrubbing")
+        @it("uses the cursor (not position) and animates the handle up while scrubbing")
         function _()
             m.top.positionMs = 0
             m.top.transportMode = TransportController.Mode.Scrub
             m.top.cursorMs = 100000 ' the bar must follow the cursor, not the frozen position
             fill = m.top.findNode("trackFill")
             m.assertEqual(fill.clippingRect.width, 572.0)
-            handle = m.top.findNode("handle")
-            m.assertEqual(handle.translation[1], -54.0) ' raised
+            anim = m.top.findNode("handleMove")
+            interp = m.top.findNode("handleMoveInterp")
+            m.assertEqual(anim.control, "start")
+            m.assertEqual(interp.keyValue[1][0], 547.0)
+            m.assertEqual(interp.keyValue[1][1], -54.0) ' raised target
         end function
 
-        @it("rests the handle at 22 when idle")
+        @it("animates the handle back to 22 when idle")
         function _()
+            m.top.transportMode = TransportController.Mode.Scrub
+            m.top.cursorMs = 100000 ' raise first
             m.top.transportMode = TransportController.Mode.Idle
-            handle = m.top.findNode("handle")
-            m.assertEqual(handle.translation[1], 22.0)
+            anim = m.top.findNode("handleMove")
+            interp = m.top.findNode("handleMoveInterp")
+            m.assertEqual(anim.control, "start")
+            m.assertEqual(interp.keyValue[1][0], 547.0)
+            m.assertEqual(interp.keyValue[1][1], 22.0) ' resting target
         end function
 
         @it("animates the playhead (the visible cursor) when the bar tier's focus changes")
         function _()
             ' the focus indicator is the CURSOR swelling, not the bar-centre handle (which is off the cursor and
-            ' never read as one — user bug). The swell is the scale animation, played forward on focus and
-            ' reversed on blur; the dot itself stays centred on fillW = 572 throughout.
+            ' never read as one — user bug). The swell is the scale animation, played from the current scale to
+            ' 1.5 on focus and back to 1.0 on blur; the dot itself stays centred on fillW = 572 throughout.
             m.top.transportMode = TransportController.Mode.Idle
             m.top.positionMs = 100000 ' 50% of 200s -> fillW 572
             ph = m.top.findNode("playhead")
@@ -68,12 +76,15 @@ namespace Tests
             m.assertEqual(ph.translation[0], 566.0) ' 572 - 6, regardless of focus
             m.top.focused = true
             m.assertEqual(anim.control, "start")
-            m.assertFalse(interp.reverse) ' forward = grow
+            m.assertEqual(interp.keyValue[1][0], 1.5) ' grow
+            m.assertEqual(interp.keyValue[1][1], 1.5)
             m.assertEqual(ph.translation[0], 566.0) ' focus scales about the centre, never moves the dot
             ' the resting handle stays put (it is no longer the focus indicator).
             m.assertEqual(m.top.findNode("handle").width, 50.0)
             m.top.focused = false ' restore the default (the suite shares one node across tests)
-            m.assertTrue(interp.reverse) ' blur reverses = shrink
+            m.assertEqual(anim.control, "start")
+            m.assertEqual(interp.keyValue[1][0], 1.0) ' shrink
+            m.assertEqual(interp.keyValue[1][1], 1.0)
         end function
 
         @it("keeps the playhead grown while SCRUBBING (the bar is still the focused control)")
@@ -87,9 +98,10 @@ namespace Tests
             m.top.transportMode = TransportController.Mode.Scrub
             m.top.cursorMs = 100000 ' the bar follows the cursor (50%) -> fillW 572
             m.assertEqual(anim.control, "start")
-            m.assertFalse(interp.reverse) ' still grown while scrubbing (no shrink issued by the repaints)
+            m.assertEqual(interp.keyValue[1][0], 1.5) ' still grown while scrubbing (no shrink issued by the repaints)
             m.assertEqual(m.top.findNode("playhead").translation[0], 566.0) ' 572 - 6, tracking the cursor
-            m.assertEqual(m.top.findNode("handle").translation[1], -54.0) ' the handle is still raised for the bif
+            handleInterp = m.top.findNode("handleMoveInterp")
+            m.assertEqual(handleInterp.keyValue[1][1], -54.0) ' the handle is raised for the bif
             m.top.focused = false ' restore (shared node)
             m.top.transportMode = TransportController.Mode.Idle
         end function
@@ -117,18 +129,19 @@ namespace Tests
 
         @it("shows the InstantReplay icon in idle, riding the resting handle (stock {547,22})")
         function _()
-            m.top.transportMode = TransportController.Mode.Idle ' replay returns to idle but flashes the icon
             m.top.cursorMs = 40000 ' a replay -20s seek -> Repaint runs idle, handle at rest
+            m.top.transportMode = TransportController.Mode.Scrub ' raise first, then settle to rest
+            m.top.transportMode = TransportController.Mode.Idle
             m.top.glyph = TransportController.Glyph.Replay
             sg = m.top.findNode("scanGlyph")
             m.assertTrue(sg.visible)
             m.assertTrue(sg.uri.EndsWith("icon_replay.png"))
-            handle = m.top.findNode("handle")
-            m.assertEqual(handle.translation[1], 22.0) ' rest, NOT raised (icon sits in the resting handle)
+            handleInterp = m.top.findNode("handleMoveInterp")
+            m.assertEqual(handleInterp.keyValue[1][1], 22.0) ' rest target, NOT raised (icon sits in the resting handle)
             ' toast expiry (glyph -> none) just hides the icon; handle stays at rest
             m.top.glyph = TransportController.Glyph.None
             m.assertFalse(sg.visible)
-            m.assertEqual(handle.translation[1], 22.0)
+            m.assertEqual(handleInterp.keyValue[1][1], 22.0)
         end function
 
         @it("points every glyph, the handle, the track and the LIVE bullet at a bundled file")
@@ -278,7 +291,7 @@ namespace Tests
             anim.control = "stop"
             m.top.focused = true
             m.assertEqual(anim.control, "start") ' the cursor swells on the live bar as well
-            m.assertFalse(interp.reverse)
+            m.assertEqual(interp.keyValue[1][0], 1.5)
             m.top.focused = false ' restore (the suite shares one node across tests)
         end function
 

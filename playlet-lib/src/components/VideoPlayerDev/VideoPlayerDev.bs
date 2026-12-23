@@ -8,6 +8,7 @@ import "pkg:/components/Services/Innertube/Constants.bs"
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
 import "pkg:/components/VideoPlayer/Lounge.bs"
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/components/VideoPlayerDev/ErrorDialogController.bs"
 import "pkg:/components/VideoPlayerDev/PlaybackTelemetry.bs"
 import "pkg:/components/VideoPlayerDev/PlayerCoordinatorLogic.bs"
@@ -158,6 +159,7 @@ function Initialize()
 
     ' cache the renderer components + timers/anims; the tree is built once, then only fields flip.
     m.chrome = m.top.findNode("Chrome")
+    m.titleArea = m.top.findNode("titleArea")
     m.titleLabel = m.top.findNode("titleLabel")
     m.secondaryTitleLabel = m.top.findNode("secondaryTitleLabel")
     m.clock = m.top.findNode("clock")
@@ -185,6 +187,11 @@ function Initialize()
     m.fullScreenHintTimer = m.top.findNode("fullScreenHintTimer")
     m.chromeFadeIn = m.top.findNode("chromeFadeIn")
     m.chromeFadeOut = m.top.findNode("chromeFadeOut")
+    m.chromeFadeInOpacity = m.top.findNode("chromeFadeInOpacity")
+    m.chromeFadeInTitle = m.top.findNode("chromeFadeInTitle")
+    m.chromeFadeInBar = m.top.findNode("chromeFadeInBar")
+    m.chromeFadeInButtons = m.top.findNode("chromeFadeInButtons")
+    m.chromeFadeOutInterp = m.top.findNode("chromeFadeOutInterp")
     m.minimize = m.top.findNode("minimize")
 
     m.autoHide.ObserveField("fire", FuncName(OnAutoHideFire))
@@ -2279,9 +2286,25 @@ function MinimizeReset() as void
     HideChrome()
 end function
 
-' Reveal: unhide + fade-in 0.5s linear + (re)arm the 5s auto-hide. The fade-in fires once on a hidden->shown
-' transition; while already shown or mid fade-in, a repeat reveal (e.g. a second Left while the chrome is
-' coming up) must not restart the animation — it just refreshes the bar + re-arms auto-hide.
+' Put the chrome layers back at their resting translations (used when the chrome is fully hidden/instant).
+function ResetChromeTranslations() as void
+    m.titleArea.translation = [0.0, 0.0]
+    m.trickPlayBar.translation = [68.0, 632.0]
+    m.buttonRow.translation = [0.0, 0.0]
+end function
+
+' Start the chrome fade-in from the CURRENT opacity/translations, so an interrupted fade continues smoothly.
+function StartChromeFadeIn() as void
+    AnimationUtils.SetFloat(m.chromeFadeInOpacity, m.chrome.opacity, 1.0)
+    AnimationUtils.SetVector2D(m.chromeFadeInTitle, m.titleArea.translation, [0.0, 0.0])
+    AnimationUtils.SetVector2D(m.chromeFadeInBar, m.trickPlayBar.translation, [68.0, 632.0])
+    AnimationUtils.SetVector2D(m.chromeFadeInButtons, m.buttonRow.translation, [0.0, 0.0])
+    AnimationUtils.Start(m.chromeFadeIn)
+end function
+
+' Reveal: unhide + fade-in (opacity + slide) + (re)arm the 5s auto-hide. The fade-in fires once on a
+' hidden->shown transition; while already shown or mid fade-in, a repeat reveal (e.g. a second Left while
+' the chrome is coming up) must not restart the animation — it just refreshes the bar + re-arms auto-hide.
 function ShowChrome(instant = false as boolean) as void
     ' no chrome at all while minimized.
     if not m.container.fullscreen
@@ -2294,19 +2317,29 @@ function ShowChrome(instant = false as boolean) as void
         return
     end if
     wasHidden = (m.chromeMode = ChromeMode.Hidden or m.chromeMode = ChromeMode.FadingOut)
-    m.chromeFadeOut.control = "stop"
     m.chrome.visible = true
     if wasHidden
         if instant
             ' transport-key reveal (scrub/scan): appear immediately, no fade, so the bar/thumbnails show the
             ' moment you start seeking.
-            m.chromeFadeIn.control = "stop"
-            m.chrome.opacity = 1.0
             m.chromeMode = ChromeMode.Shown
+            AnimationUtils.Stop(m.chromeFadeOut)
+            AnimationUtils.Stop(m.chromeFadeIn)
+            m.chrome.opacity = 1.0
+            ResetChromeTranslations()
         else
-            LogDebug("ShowChrome: fade-in (hidden->shown)")
+            fresh = (m.chromeMode = ChromeMode.Hidden)
+            ' set the mode before stopping the opposite fade: its "stopped" observer must not flip the mode
             m.chromeMode = ChromeMode.FadingIn
-            m.chromeFadeIn.control = "start"
+            AnimationUtils.Stop(m.chromeFadeOut)
+            if fresh
+                m.chrome.opacity = 0.0
+                m.titleArea.translation = [0.0, -8.0]
+                m.trickPlayBar.translation = [68.0, 644.0]
+                m.buttonRow.translation = [0.0, 16.0]
+            end if
+            LogDebug("ShowChrome: fade-in (hidden->shown)")
+            StartChromeFadeIn()
         end if
         ' flash "● LIVE" briefly on an IDLE live reveal, then let the label swap to the offset M:SS when behind
         ' the edge (signals "this is live"). Label only — the playhead is proportional to the real cursor
@@ -2314,6 +2347,8 @@ function ShowChrome(instant = false as boolean) as void
         if m.transport.isLive and m.transport.transportMode = TransportController.Mode.Idle
             StartLiveBadgeHold()
         end if
+    else
+        AnimationUtils.Stop(m.chromeFadeOut)
     end if
     ' refresh the renderers with the full current projection before the chrome paints — covers the live
     ' offset/badge + glyph, not just position, so a reveal while idle-behind-the-edge is never stale.
@@ -2354,26 +2389,30 @@ function CancelLiveBadgeHold() as void
     m.trickPlayBar.forceLiveBadge = false
 end function
 
-' Fade-out 0.3s linear (no-op if already hidden).
+' Fade-out 0.16s (no-op if already hidden). Starts from the current opacity, so interrupting a fade-in
+' continues from where it is.
 function HideChrome() as void
     if m.chromeMode = ChromeMode.Hidden or m.chromeMode = ChromeMode.FadingOut
         return
     end if
     m.autoHide.control = "stop"
-    m.chromeFadeIn.control = "stop"
+    ' set FadingOut first so the fade-in's stopped observer does not mark the chrome shown
     m.chromeMode = ChromeMode.FadingOut
-    m.chromeFadeOut.control = "start"
+    AnimationUtils.Stop(m.chromeFadeIn)
+    AnimationUtils.SetFloat(m.chromeFadeOutInterp, m.chrome.opacity, 0.0)
+    AnimationUtils.Start(m.chromeFadeOut)
     SyncFocus()
 end function
 
 ' Hide the chrome immediately (no fade). Used on minimize so no UI lingers in the PiP window.
 function HideChromeNow() as void
-    m.chromeFadeIn.control = "stop"
-    m.chromeFadeOut.control = "stop"
-    m.autoHide.control = "stop"
-    m.chrome.opacity = 0
-    m.chrome.visible = false
     m.chromeMode = ChromeMode.Hidden
+    m.autoHide.control = "stop"
+    AnimationUtils.Stop(m.chromeFadeIn)
+    AnimationUtils.Stop(m.chromeFadeOut)
+    m.chrome.opacity = 0.0
+    m.chrome.visible = false
+    ResetChromeTranslations()
     SyncFocus()
 end function
 
@@ -2391,14 +2430,15 @@ function OnAutoHideFire() as void
 end function
 
 function OnChromeFadeInState() as void
-    if m.chromeFadeIn.state = "stopped"
+    if m.chromeFadeIn.state = "stopped" and m.chromeMode = ChromeMode.FadingIn
         m.chromeMode = ChromeMode.Shown
     end if
 end function
 
 function OnChromeFadeOutState() as void
-    if m.chromeFadeOut.state = "stopped"
+    if m.chromeFadeOut.state = "stopped" and m.chromeMode = ChromeMode.FadingOut
         m.chromeMode = ChromeMode.Hidden
+        m.chrome.opacity = 0.0
         m.chrome.visible = false
     end if
 end function

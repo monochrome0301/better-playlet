@@ -34,5 +34,17 @@
         <Group id="imageArea" translation="[720,164]" width="480" height="470" visible="false">
             <CommentImage id="commentImage" imageWidth="480" imageHeight="470" />
         </Group>
+        <!-- Reader entrance: the scrim fades on a short curve while the header and pages glide up on a longer
+             one. Ranges are set from the current values in code. -->
+        <Animation id="fadeAnim" duration="0.22" easeFunction="outCubic">
+            <FloatFieldInterpolator id="detailScrimOpacity" key="[0.0, 1.0]" keyValue="[0.0, 0.9]" fieldToInterp="scrim.opacity" />
+        </Animation>
+        <Animation id="showAnim" duration="0.30" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="detailAuthorSlide" key="[0.0, 1.0]" keyValue="[[80.0, 40.0], [80.0, 64.0]]" fieldToInterp="authorLabel.translation" />
+            <FloatFieldInterpolator id="detailPagesOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="pages.opacity" />
+            <Vector2DFieldInterpolator id="detailPagesSlide" key="[0.0, 1.0]" keyValue="[[80.0, 200.0], [80.0, 164.0]]" fieldToInterp="pages.translation" />
+            <FloatFieldInterpolator id="detailImageOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="imageArea.opacity" />
+            <Vector2DFieldInterpolator id="detailImageSlide" key="[0.0, 1.0]" keyValue="[[720.0, 200.0], [720.0, 164.0]]" fieldToInterp="imageArea.translation" />
+        </Animation>
     </children>
 </component>

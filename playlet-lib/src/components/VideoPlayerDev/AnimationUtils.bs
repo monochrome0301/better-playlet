@@ -1,0 +1,47 @@
+' Shared helpers for the player's SceneGraph animations. The interpolators run on the render thread; these
+' helpers only prepare their key ranges so every animation starts from the field's CURRENT value. An
+' interrupted fade or move therefore continues from where it is instead of jumping back to the old endpoint.
+
+namespace AnimationUtils
+
+    ' Point a float interpolator at a new [startValue, endValue] range.
+    function SetFloat(interp as object, startValue as float, endValue as float) as void
+        if interp = invalid
+            return
+        end if
+        interp.keyValue = [startValue, endValue]
+    end function
+
+    ' Point a Vector2D interpolator (translation or scale) at a new [startValue, endValue] range.
+    function SetVector2D(interp as object, startValue as object, endValue as object) as void
+        if interp = invalid
+            return
+        end if
+        interp.keyValue = [startValue, endValue]
+    end function
+
+    ' Point a Color interpolator at a new [startValue, endValue] range.
+    function SetColor(interp as object, startValue as dynamic, endValue as dynamic) as void
+        if interp = invalid
+            return
+        end if
+        interp.keyValue = [startValue, endValue]
+    end function
+
+    ' Stop then start, so a restart mid-flight applies the freshly set range from its first frame.
+    function Start(anim as object) as void
+        if anim = invalid
+            return
+        end if
+        anim.control = "stop"
+        anim.control = "start"
+    end function
+
+    function stop(anim as object) as void
+        if anim = invalid
+            return
+        end if
+        anim.control = "stop"
+    end function
+
+end namespace

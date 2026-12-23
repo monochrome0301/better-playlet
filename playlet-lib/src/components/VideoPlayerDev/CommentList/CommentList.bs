@@ -1,3 +1,4 @@
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/source/utils/FocusManagement.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
 import "pkg:/source/utils/Types.bs"
@@ -9,7 +10,22 @@ function Init()
     m.stickTimer = m.top.findNode("stickTimer")
     m.stickTimer.ObserveField("fire", FuncName(OnStickTimerFire))
     m.rowItems = []
+    m.scrim = m.top.findNode("scrim")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.sortLabel = m.top.findNode("sortLabel")
+    m.statusLabel = m.top.findNode("statusLabel")
+    m.fadeAnim = m.top.findNode("fadeAnim")
+    m.showAnim = m.top.findNode("showAnim")
+    m.rowsAnim = m.top.findNode("rowsAnim")
+    m.rowsListOpacity = m.top.findNode("rowsListOpacity")
+    m.showScrimOpacity = m.top.findNode("showScrimOpacity")
+    m.showTitleSlide = m.top.findNode("showTitleSlide")
+    m.showSortSlide = m.top.findNode("showSortSlide")
+    m.showStatusSlide = m.top.findNode("showStatusSlide")
+    m.showListOpacity = m.top.findNode("showListOpacity")
+    m.showListSlide = m.top.findNode("showListSlide")
     m.top.ObserveField("visible", FuncName(OnVisibilityChange))
+    ResetShowState()
     OnStatusSet()
 end function
 
@@ -41,7 +57,15 @@ function OnCommentsSet() as void
             m.rowItems.Push(item)
         end for
     end if
+    hadRows = m.list.content <> invalid and m.list.content.getChildCount() > 0
     m.list.content = content
+    if m.top.visible and not hadRows and not m.top.stickToEnd and content.getChildCount() > 0
+        ' the first page (or a sort reload) lands after the overlay entrance: fade the rows in instead of
+        ' letting them pop. While the entrance is still running it already fades the list.
+        if m.showAnim.state <> "running"
+            PlayRowsAnim()
+        end if
+    end if
     if m.top.stickToEnd
         ' live chat: the newest message is the last row and stays in view as the list grows. A jump in the
         ' same pass as the content assignment lands before the list has laid the rows out and is dropped, so
@@ -56,10 +80,46 @@ function OnCommentsSet() as void
 end function
 
 ' The overlay is hidden while the player, the replies screen, or the reader covers it; stop the row GIFs with it.
+' Coming on screen plays the entrance animation; going off screen stops it and puts the fields back at the
+' hidden start values, so the next open starts clean.
 function OnVisibilityChange() as void
     for each item in m.rowItems
         item.active = m.top.visible
     end for
+    if m.top.visible
+        PlayShowAnim()
+    else
+        AnimationUtils.Stop(m.fadeAnim)
+        AnimationUtils.Stop(m.showAnim)
+        AnimationUtils.Stop(m.rowsAnim)
+        ResetShowState()
+    end if
+end function
+
+function PlayRowsAnim() as void
+    m.list.opacity = 0.0
+    AnimationUtils.SetFloat(m.rowsListOpacity, 0.0, 1.0)
+    AnimationUtils.Start(m.rowsAnim)
+end function
+
+function PlayShowAnim() as void
+    AnimationUtils.SetFloat(m.showScrimOpacity, m.scrim.opacity, 0.9)
+    AnimationUtils.SetVector2D(m.showTitleSlide, m.titleLabel.translation, [80.0, 36.0])
+    AnimationUtils.SetVector2D(m.showSortSlide, m.sortLabel.translation, [640.0, 44.0])
+    AnimationUtils.SetVector2D(m.showStatusSlide, m.statusLabel.translation, [80.0, 92.0])
+    AnimationUtils.SetFloat(m.showListOpacity, m.list.opacity, 1.0)
+    AnimationUtils.SetVector2D(m.showListSlide, m.list.translation, [70.0, 130.0])
+    AnimationUtils.Start(m.fadeAnim)
+    AnimationUtils.Start(m.showAnim)
+end function
+
+function ResetShowState() as void
+    m.scrim.opacity = 0.0
+    m.titleLabel.translation = [80.0, 20.0]
+    m.sortLabel.translation = [640.0, 26.0]
+    m.statusLabel.translation = [80.0, 70.0]
+    m.list.opacity = 0.0
+    m.list.translation = [70.0, 162.0]
 end function
 
 function OnStickTimerFire() as void

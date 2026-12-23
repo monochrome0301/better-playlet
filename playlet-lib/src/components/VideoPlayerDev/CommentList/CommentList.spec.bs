@@ -1,0 +1,67 @@
+' CommentList @SGNode suite — the live interpolation runs on the render thread, so the test asserts the
+' animation control and the key ranges (start = the current field value, end = the target).
+
+namespace Tests
+
+    @SGNode("CommentList")
+    @suite
+    class CommentListTests extends Rooibos.BaseTestSuite
+
+        @describe("CommentList — entrance animation")
+
+        @it("plays the entrance animation from the current values when shown and resets when hidden")
+        function _()
+            fade = m.top.findNode("fadeAnim")
+            anim = m.top.findNode("showAnim")
+            rowsAnim = m.top.findNode("rowsAnim")
+            scrim = m.top.findNode("scrim")
+            list = m.top.findNode("list")
+            title = m.top.findNode("titleLabel")
+            fade.control = "stop"
+            anim.control = "stop"
+            rowsAnim.control = "stop"
+            scrim.opacity = 0.45
+            list.translation = [70.0, 120.0]
+
+            m.top.visible = true
+            m.assertEqual(fade.control, "start")
+            m.assertEqual(anim.control, "start")
+            scrimInterp = m.top.findNode("showScrimOpacity")
+            m.assertTrue(Abs(scrimInterp.keyValue[0] - 0.45) < 0.001)
+            m.assertEqual(scrimInterp.keyValue[1], 0.9)
+            slideInterp = m.top.findNode("showListSlide")
+            m.assertTrue(Abs(slideInterp.keyValue[0][1] - 120.0) < 0.001)
+            m.assertEqual(slideInterp.keyValue[1][1], 130.0)
+            m.assertEqual(m.top.findNode("showTitleSlide").keyValue[1][1], 36.0)
+
+            m.top.visible = false
+            m.assertEqual(fade.control, "stop")
+            m.assertEqual(anim.control, "stop")
+            m.assertEqual(rowsAnim.control, "stop")
+            m.assertEqual(scrim.opacity, 0.0)
+            m.assertEqual(list.opacity, 0.0)
+            m.assertEqual(list.translation[1], 162.0)
+            m.assertEqual(title.translation[1], 20.0)
+        end function
+
+        @describe("CommentList — rows fade in")
+
+        @it("fades the rows in when a page lands after the overlay entrance")
+        function _()
+            rowsAnim = m.top.findNode("rowsAnim")
+            rowsOpacity = m.top.findNode("rowsListOpacity")
+            list = m.top.findNode("list")
+            m.top.visible = true
+            m.top.findNode("showAnim").control = "stop"
+            rowsAnim.control = "stop"
+
+            m.top.comments = [{ author: "a", meta: "m", likes: "", text: "t", indent: 0 }]
+            m.assertEqual(rowsAnim.control, "start")
+            m.assertEqual(rowsOpacity.keyValue[0], 0.0)
+            m.assertEqual(rowsOpacity.keyValue[1], 1.0)
+            m.assertEqual(list.opacity, 0.0)
+        end function
+
+    end class
+
+end namespace

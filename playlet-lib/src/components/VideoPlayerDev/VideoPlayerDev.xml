@@ -57,15 +57,21 @@
         <Timer id="sleepTimer" duration="0" repeat="false" />
 
         <!-- ===================== coordinator-owned animations ===================== -->
-        <Animation id="chromeFadeIn" duration="0.5" easeFunction="linear">
-            <FloatFieldInterpolator id="chromeFadeInInterp" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="Chrome.opacity" />
+        <!-- Chrome entrance: opacity + a small slide (title from above, bar and buttons from below). The
+             key ranges are overwritten in code with the current values, so an interrupted fade continues
+             smoothly instead of jumping back to the old endpoint. -->
+        <Animation id="chromeFadeIn" duration="0.14" easeFunction="outQuart">
+            <FloatFieldInterpolator id="chromeFadeInOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="Chrome.opacity" />
+            <Vector2DFieldInterpolator id="chromeFadeInTitle" key="[0.0, 1.0]" keyValue="[[0.0, -8.0], [0.0, 0.0]]" fieldToInterp="titleArea.translation" />
+            <Vector2DFieldInterpolator id="chromeFadeInBar" key="[0.0, 1.0]" keyValue="[[68.0, 644.0], [68.0, 632.0]]" fieldToInterp="trickPlayBar.translation" />
+            <Vector2DFieldInterpolator id="chromeFadeInButtons" key="[0.0, 1.0]" keyValue="[[0.0, 16.0], [0.0, 0.0]]" fieldToInterp="buttonRow.translation" />
         </Animation>
-        <Animation id="chromeFadeOut" duration="0.3" easeFunction="linear">
+        <Animation id="chromeFadeOut" duration="0.1" easeFunction="outcubic">
             <FloatFieldInterpolator id="chromeFadeOutInterp" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="Chrome.opacity" />
         </Animation>
         <!-- PiP minimize interpolates the root Video node (id "VideoPlayer", set by VideoQueue); restore reverses
              the same anim to grow back. -->
-        <Animation id="minimize" duration="0.3" easeFunction="outcubic" optional="true">
+        <Animation id="minimize" duration="0.22" easeFunction="outcubic" optional="true">
             <FloatFieldInterpolator id="widthInterpolator" key="[0.0, 0.5, 1.0]" keyValue="[1280, 853, 426]" fieldToInterp="VideoPlayer.width" />
             <FloatFieldInterpolator id="heightInterpolator" key="[0.0, 0.5, 1.0]" keyValue="[720, 480, 240]" fieldToInterp="VideoPlayer.height" />
             <Vector2DFieldInterpolator id="translationInterpolator" key="[0.0, 0.5, 1.0]" keyValue="[[0,0],[417,230],[834,460]]" fieldToInterp="VideoPlayer.translation" />

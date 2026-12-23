@@ -1,3 +1,4 @@
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/components/VideoPlayerDev/TransportController.bs"
 import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/Types.bs"
@@ -16,6 +17,9 @@ function Init()
     m.playheadFocus = m.top.findNode("playheadFocus")
     m.playheadFocusScale = m.top.findNode("playheadFocusScale")
     m.handle = m.top.findNode("handle")
+    m.handleMove = m.top.findNode("handleMove")
+    m.handleMoveInterp = m.top.findNode("handleMoveInterp")
+    m.handleRaised = false
     m.scanGlyph = m.top.findNode("scanGlyph")
     m.currentLabel = m.top.findNode("currentLabel")
     m.remainingLabel = m.top.findNode("remainingLabel")
@@ -173,13 +177,19 @@ end function
 
 ' Raise (screen-center, under the bif) or rest (low) the handle that carries the scanGlyph. The focus
 ' indicator is NOT here — the handle sits at bar-centre, not on the cursor; PositionPlayhead grows the
-' visible cursor instead.
+' visible cursor instead. Animates only when the raised state changes (Repaint runs per position tick) and
+' starts from the current translation, so a fast enter/exit flips smoothly.
 function PositionHandle(raised as boolean) as void
-    if raised
-        m.handle.translation = [547, -54]
-    else
-        m.handle.translation = [547, 22]
+    if raised = m.handleRaised
+        return
     end if
+    m.handleRaised = raised
+    target = [547.0, 22.0]
+    if raised
+        target = [547.0, -54.0]
+    end if
+    AnimationUtils.SetVector2D(m.handleMoveInterp, m.handle.translation, target)
+    AnimationUtils.Start(m.handleMove)
 end function
 
 ' Place the playhead dot centred on `centerX` (the fill end = the cursor). Only the translation tracks here;
@@ -189,12 +199,15 @@ function PositionPlayhead(centerX as float) as void
     m.playhead.translation = [centerX - 6, 0]
 end function
 
-' The enlarged cursor IS the bar-tier focus indicator: swell half-again on focus, settle back on blur
-' (the same animation, reversed). stop-then-start so a flip mid-flight restarts in the new direction.
+' The enlarged cursor IS the bar-tier focus indicator: swell half-again on focus, settle back on blur.
+' The range starts at the current scale (not a fixed endpoint), so a flip mid-flight stays smooth.
 function OnFocusChange() as void
-    m.playheadFocusScale.reverse = not m.top.focused
-    m.playheadFocus.control = "stop"
-    m.playheadFocus.control = "start"
+    targetScale = 1.0
+    if m.top.focused
+        targetScale = 1.5
+    end if
+    AnimationUtils.SetVector2D(m.playheadFocusScale, m.playhead.scale, [targetScale, targetScale])
+    AnimationUtils.Start(m.playheadFocus)
 end function
 
 function OnGlyph() as void

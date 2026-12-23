@@ -23,5 +23,22 @@
         <MarkupList id="list" translation="[70,130]" itemSize="[960,116]"
             itemComponentName="CommentRow" numRows="5" vertFocusAnimationStyle="floatingFocus" />
         <Timer id="stickTimer" duration="0.25" repeat="false" />
+        <!-- Overlay entrance: the scrim fades first on a short curve while the header and list glide up on a
+             longer one, so the motion reads as depth instead of a snap. Ranges are set from the current values
+             in code, so a reopen mid-animation continues smoothly. -->
+        <Animation id="fadeAnim" duration="0.22" easeFunction="outCubic">
+            <FloatFieldInterpolator id="showScrimOpacity" key="[0.0, 1.0]" keyValue="[0.0, 0.9]" fieldToInterp="scrim.opacity" />
+        </Animation>
+        <Animation id="showAnim" duration="0.30" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="showTitleSlide" key="[0.0, 1.0]" keyValue="[[80.0, 20.0], [80.0, 36.0]]" fieldToInterp="titleLabel.translation" />
+            <Vector2DFieldInterpolator id="showSortSlide" key="[0.0, 1.0]" keyValue="[[640.0, 26.0], [640.0, 44.0]]" fieldToInterp="sortLabel.translation" />
+            <Vector2DFieldInterpolator id="showStatusSlide" key="[0.0, 1.0]" keyValue="[[80.0, 70.0], [80.0, 92.0]]" fieldToInterp="statusLabel.translation" />
+            <FloatFieldInterpolator id="showListOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="list.opacity" />
+            <Vector2DFieldInterpolator id="showListSlide" key="[0.0, 1.0]" keyValue="[[70.0, 162.0], [70.0, 130.0]]" fieldToInterp="list.translation" />
+        </Animation>
+        <!-- Rows fade in when a page lands after the overlay is already up, so the list never pops. -->
+        <Animation id="rowsAnim" duration="0.20" easeFunction="outCubic">
+            <FloatFieldInterpolator id="rowsListOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="list.opacity" />
+        </Animation>
     </children>
 </component>

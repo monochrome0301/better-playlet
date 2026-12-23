@@ -1,8 +1,15 @@
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 const LIKE_ICON_SHIFT = 26
 const GIF_GAP = 2
 const GIF_FALLBACK_WIDTH = 38
+const REST_AUTHOR_COLOR = &hEBEBEBFF
+const REST_META_COLOR = &hAAAAAAFF
+const REST_TEXT_COLOR = &hDDDDDDFF
+const FOCUS_AUTHOR_COLOR = &h1A1A1AFF
+const FOCUS_META_COLOR = &h3C3C3CFF
+const FOCUS_TEXT_COLOR = &h1A1A1AFF
 
 function Init()
     m.imageArea = m.top.findNode("imageArea")
@@ -16,6 +23,19 @@ function Init()
         gifLabel.text = "GIF ·"
     end if
     m.itemContentNode = invalid
+    m.authorLabel = m.top.findNode("authorLabel")
+    m.metaLabel = m.top.findNode("metaLabel")
+    m.textLabel = m.top.findNode("textLabel")
+    m.gifLabel = gifLabel
+    m.likeIcon = likeIcon
+    m.pinLabel = m.top.findNode("pinLabel")
+    m.focusAnim = m.top.findNode("focusAnim")
+    m.rowAuthorColor = m.top.findNode("rowAuthorColor")
+    m.rowMetaColor = m.top.findNode("rowMetaColor")
+    m.rowTextColor = m.top.findNode("rowTextColor")
+    m.rowGifColor = m.top.findNode("rowGifColor")
+    m.rowLikeColor = m.top.findNode("rowLikeColor")
+    m.rowPinColor = m.top.findNode("rowPinColor")
     m.top.ObserveField("visible", FuncName(OnRowVisibleChange))
 end function
 
@@ -108,20 +128,26 @@ function UpdateImageActive() as void
     m.commentImage.active = active
 end function
 
-' The focused row sits on the list's light focus highlight, so its labels flip to dark to stay readable.
+' The focused row sits on the list's light focus highlight, so its labels flip to dark to stay readable. The
+' flip is animated from each label's current color, so moving focus mid-fade settles smoothly.
 function Repaint() as void
+    authorColor = REST_AUTHOR_COLOR
+    metaColor = REST_META_COLOR
+    textColor = REST_TEXT_COLOR
     if m.top.itemHasFocus
-        SetLabelColors("#1A1A1AFF", "#3C3C3CFF", "#1A1A1AFF")
-    else
-        SetLabelColors("#EBEBEBFF", "#AAAAAAFF", "#DDDDDDFF")
+        authorColor = FOCUS_AUTHOR_COLOR
+        metaColor = FOCUS_META_COLOR
+        textColor = FOCUS_TEXT_COLOR
     end if
-end function
-
-function SetLabelColors(authorColor as string, metaColor as string, textColor as string) as void
-    m.top.findNode("authorLabel").color = authorColor
-    m.top.findNode("metaLabel").color = metaColor
-    m.top.findNode("gifLabel").color = metaColor
-    m.top.findNode("likeIcon").color = metaColor
-    m.top.findNode("textLabel").color = textColor
-    m.top.findNode("pinLabel").color = authorColor
+    ' a recycled row that already carries its tint must not restart the fade: quick scrolls stay steady.
+    if m.authorLabel.color = authorColor and m.metaLabel.color = metaColor and m.textLabel.color = textColor and m.gifLabel.color = metaColor and m.likeIcon.color = metaColor and m.pinLabel.color = authorColor
+        return
+    end if
+    AnimationUtils.SetColor(m.rowAuthorColor, m.authorLabel.color, authorColor)
+    AnimationUtils.SetColor(m.rowMetaColor, m.metaLabel.color, metaColor)
+    AnimationUtils.SetColor(m.rowTextColor, m.textLabel.color, textColor)
+    AnimationUtils.SetColor(m.rowGifColor, m.gifLabel.color, metaColor)
+    AnimationUtils.SetColor(m.rowLikeColor, m.likeIcon.color, metaColor)
+    AnimationUtils.SetColor(m.rowPinColor, m.pinLabel.color, authorColor)
+    AnimationUtils.Start(m.focusAnim)
 end function

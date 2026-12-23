@@ -14,37 +14,68 @@
     </interface>
     <children>
         <Group id="anchor">
-            <Group id="single">
-                <Poster id="background" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42">
-                    <CirclePoster id="avatar" width="36" height="36" translation="[3,3]"
-                        failedBitmapUri="pkg:/images/icons/user-200.png" />
-                </Poster>
-            </Group>
-            <Group id="multi" visible="false">
-                <Group id="slot0">
-                    <Poster id="background0" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
-                    <CirclePoster id="avatar0" width="28" height="28" translation="[7,7]"
-                        failedBitmapUri="pkg:/images/icons/user-200.png" />
+            <!-- `pulse` carries the nudge pop on top of the focused scale, so the two never fight. -->
+            <Group id="pulse">
+                <Group id="single">
+                    <Poster id="background" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42">
+                        <CirclePoster id="avatar" width="36" height="36" translation="[3,3]"
+                            failedBitmapUri="pkg:/images/icons/user-200.png" />
+                    </Poster>
                 </Group>
-                <Group id="slot1" translation="[26,0]">
-                    <Poster id="background1" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
-                    <CirclePoster id="avatar1" width="28" height="28" translation="[7,7]"
-                        failedBitmapUri="pkg:/images/icons/user-200.png" />
-                </Group>
-                <Group id="slot2" translation="[52,0]">
-                    <Poster id="background2" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
-                    <CirclePoster id="avatar2" width="28" height="28" translation="[7,7]"
-                        failedBitmapUri="pkg:/images/icons/user-200.png" />
-                    <Label id="moreLabel" width="42" height="42" text="" visible="false"
-                        font="font:MediumBoldSystemFont" color="#FEFEFEFF" horizAlign="center" vertAlign="center" />
+                <Group id="multi" visible="false">
+                    <Group id="slot0">
+                        <Poster id="background0" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
+                        <CirclePoster id="avatar0" width="28" height="28" translation="[7,7]"
+                            failedBitmapUri="pkg:/images/icons/user-200.png" />
+                    </Group>
+                    <Group id="slot1" translation="[26,0]">
+                        <Poster id="background1" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
+                        <CirclePoster id="avatar1" width="28" height="28" translation="[7,7]"
+                            failedBitmapUri="pkg:/images/icons/user-200.png" />
+                    </Group>
+                    <Group id="slot2" translation="[52,0]">
+                        <Poster id="background2" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42" />
+                        <CirclePoster id="avatar2" width="28" height="28" translation="[7,7]"
+                            failedBitmapUri="pkg:/images/icons/user-200.png" />
+                        <Label id="moreLabel" width="42" height="42" text="" visible="false"
+                            font="font:MediumBoldSystemFont" color="#FEFEFEFF" horizAlign="center" vertAlign="center" />
+                    </Group>
                 </Group>
             </Group>
         </Group>
-        <Animation id="nudgeAnim" optional="true" duration="0.15">
+        <!-- Focus gain grows the whole cluster (1.0 -> 1.08) and tint-fades its circles + overflow label. -->
+        <Animation id="focusAnim" optional="true" duration="0.08" easeFunction="outQuart">
+            <Vector2DFieldInterpolator id="focusScale"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ [ 1.0, 1.0 ], [ 1.08, 1.08 ] ]"
+                fieldToInterp="anchor.scale" />
+            <ColorFieldInterpolator id="focusBackgroundColor"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0x3C3C3CFF, 0xDDDDDDFF ]"
+                fieldToInterp="background.blendColor" />
+            <ColorFieldInterpolator id="focusBackground0Color"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0x3C3C3CFF, 0xDDDDDDFF ]"
+                fieldToInterp="background0.blendColor" />
+            <ColorFieldInterpolator id="focusBackground1Color"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0x3C3C3CFF, 0xDDDDDDFF ]"
+                fieldToInterp="background1.blendColor" />
+            <ColorFieldInterpolator id="focusBackground2Color"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0x3C3C3CFF, 0xDDDDDDFF ]"
+                fieldToInterp="background2.blendColor" />
+            <ColorFieldInterpolator id="focusMoreLabelColor"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0xEBEBEBFF, 0x1F1F1FFF ]"
+                fieldToInterp="moreLabel.color" />
+        </Animation>
+        <!-- Nudge pop on a clamped press: restarts from the pulse wrapper's current scale. -->
+        <Animation id="nudgeAnim" optional="true" duration="0.1" easeFunction="outQuart">
             <Vector2DFieldInterpolator id="nudgeScale"
                 key="[ 0.0, 0.5, 1.0 ]"
-                keyValue="[ [ 1.0, 1.0 ], [ 1.05, 1.05 ], [ 1.0, 1.0 ] ]"
-                fieldToInterp="anchor.scale" />
+                keyValue="[ [ 1.0, 1.0 ], [ 1.06, 1.06 ], [ 1.0, 1.0 ] ]"
+                fieldToInterp="pulse.scale" />
         </Animation>
     </children>
 </component>

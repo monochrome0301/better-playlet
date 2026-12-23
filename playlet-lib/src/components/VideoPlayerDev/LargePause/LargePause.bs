@@ -1,6 +1,6 @@
 import "pkg:/source/utils/Types.bs"
 
-' Center pause poster. Sequence: scaleIn (0.5s) -> hold (1.0s) -> shrinkOut (0.3s) -> hidden.
+' Center pause poster. Sequence: scaleIn (0.3s) -> hold (1.0s) -> shrinkOut (0.2s) -> hidden.
 ' `advance` is a test hook: pulse it to step one phase without waiting on the real animation/timer durations.
 
 enum LargePausePhase

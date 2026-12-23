@@ -39,8 +39,8 @@
         <Poster id="playhead"
             uri="pkg:/images/icons/player/white-circle.png"
             width="12" height="12" scaleRotateCenter="[6, 6]" />
-        <!-- played forward on focus, reversed (interpolator.reverse) on blur. -->
-        <Animation id="playheadFocus" duration="0.1">
+        <!-- Ranges are set from the current scale in code, so a focus flip mid-swell stays smooth. -->
+        <Animation id="playheadFocus" duration="0.1" easeFunction="outQuart">
             <Vector2DFieldInterpolator id="playheadFocusScale"
                 key="[ 0.0, 1.0 ]"
                 keyValue="[ [ 1.0, 1.0 ], [ 1.5, 1.5 ] ]"
@@ -52,6 +52,13 @@
             translation="[547, 22]" width="50" height="30" loadDisplayMode="noScale">
             <Poster id="scanGlyph" visible="false" width="50" height="30" loadDisplayMode="noScale" />
         </Poster>
+        <!-- lifts/lowers the handle smoothly between rest [547,22] and raised [547,-54] during a transport. -->
+        <Animation id="handleMove" duration="0.12" easeFunction="outQuart">
+            <Vector2DFieldInterpolator id="handleMoveInterp"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ [ 547.0, 22.0 ], [ 547.0, -54.0 ] ]"
+                fieldToInterp="handle.translation" />
+        </Animation>
         <!-- left label. VOD: counts up (short). LIVE: the translated "Rewind live TV" — width is generous so
              no language clips (e.g. the French string); left-aligned, so the extra width paints nothing. -->
         <Label id="currentLabel" translation="[0, 24]" width="700" height="24"

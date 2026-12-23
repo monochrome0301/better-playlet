@@ -19,17 +19,40 @@
     </interface>
     <children>
         <Group id="anchor">
-            <Poster id="background" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42">
-                <Poster id="icon" width="42" height="42" />
-                <Poster id="icon2" width="42" height="42" visible="false" />
-            </Poster>
+            <!-- `pulse` carries the nudge pop on top of the focused scale, so the two never fight. -->
+            <Group id="pulse">
+                <Poster id="background" uri="pkg:/images/icons/player/white-circle.png" width="42" height="42">
+                    <Poster id="icon" width="42" height="42" />
+                    <Poster id="icon2" width="42" height="42" visible="false" />
+                </Poster>
+            </Group>
         </Group>
-        <!-- subtle ButtonEx-style scale pulse, played on focus gain and on `nudge`. -->
-        <Animation id="nudgeAnim" optional="true" duration="0.15">
+        <!-- Focus gain grows the button (1.0 -> 1.08) and tint-fades the circle + icons. Ranges are set from
+             the current values in code, so moving focus mid-animation is smooth. -->
+        <Animation id="focusAnim" optional="true" duration="0.08" easeFunction="outQuart">
+            <Vector2DFieldInterpolator id="focusScale"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ [ 1.0, 1.0 ], [ 1.08, 1.08 ] ]"
+                fieldToInterp="anchor.scale" />
+            <ColorFieldInterpolator id="focusBackgroundColor"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0x3C3C3CFF, 0xDDDDDDFF ]"
+                fieldToInterp="background.blendColor" />
+            <ColorFieldInterpolator id="focusIconColor"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0xDDDDDDFF, 0x262626FF ]"
+                fieldToInterp="icon.blendColor" />
+            <ColorFieldInterpolator id="focusIcon2Color"
+                key="[ 0.0, 1.0 ]"
+                keyValue="[ 0xDDDDDDFF, 0x262626FF ]"
+                fieldToInterp="icon2.blendColor" />
+        </Animation>
+        <!-- Nudge pop on a clamped press: restarts from the pulse wrapper's current scale. -->
+        <Animation id="nudgeAnim" optional="true" duration="0.1" easeFunction="outQuart">
             <Vector2DFieldInterpolator id="nudgeScale"
                 key="[ 0.0, 0.5, 1.0 ]"
-                keyValue="[ [ 1.0, 1.0 ], [ 1.05, 1.05 ], [ 1.0, 1.0 ] ]"
-                fieldToInterp="anchor.scale" />
+                keyValue="[ [ 1.0, 1.0 ], [ 1.06, 1.06 ], [ 1.0, 1.0 ] ]"
+                fieldToInterp="pulse.scale" />
         </Animation>
     </children>
 </component>

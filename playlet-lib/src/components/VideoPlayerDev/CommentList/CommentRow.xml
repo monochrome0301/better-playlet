@@ -8,9 +8,9 @@
     </interface>
     <children>
         <EmojiLabel id="authorLabel" translation="[16,6]" width="760" height="30"
-            baseFont="font:SmallestBoldSystemFont" baseSize="18" color="0xFEFEFEFF" />
+            baseFont="font:SmallestBoldSystemFont" baseSize="18" color="0xEBEBEBFF" />
         <EmojiLabel id="pinLabel" translation="[896,6]" width="48" height="30" horizAlign="right"
-            baseFont="font:SmallestBoldSystemFont" baseSize="18" color="0xFEFEFEFF" visible="false" />
+            baseFont="font:SmallestBoldSystemFont" baseSize="18" color="0xEBEBEBFF" visible="false" />
         <Label id="gifLabel" translation="[16,34]" height="24" vertAlign="center"
             font="font:SmallestSystemFont" color="0xAAAAAAFF" visible="false" />
         <!-- Its own Label so the emoji is centered on the meta line instead of the mixed-font baseline. -->
@@ -26,5 +26,16 @@
         <Group id="imageArea" translation="[760,8]" width="184" height="100" visible="false">
             <CommentImage id="commentImage" imageWidth="184" imageHeight="100" />
         </Group>
+        <!-- Focus flips the labels between light on dark and dark on the list's focus highlight. The curve
+             matches the highlight's own travel so the tint lands with it. Ranges start at each label's current
+             color in code, so a fast scroll through rows fades instead of snapping. -->
+        <Animation id="focusAnim" optional="true" duration="0.18" easeFunction="outCubic">
+            <ColorFieldInterpolator id="rowAuthorColor" key="[0.0, 1.0]" keyValue="[0xEBEBEBFF, 0xEBEBEBFF]" fieldToInterp="authorLabel.color" />
+            <ColorFieldInterpolator id="rowMetaColor" key="[0.0, 1.0]" keyValue="[0xAAAAAAFF, 0xAAAAAAFF]" fieldToInterp="metaLabel.color" />
+            <ColorFieldInterpolator id="rowTextColor" key="[0.0, 1.0]" keyValue="[0xDDDDDDFF, 0xDDDDDDFF]" fieldToInterp="textLabel.color" />
+            <ColorFieldInterpolator id="rowGifColor" key="[0.0, 1.0]" keyValue="[0xAAAAAAFF, 0xAAAAAAFF]" fieldToInterp="gifLabel.color" />
+            <ColorFieldInterpolator id="rowLikeColor" key="[0.0, 1.0]" keyValue="[0xAAAAAAFF, 0xAAAAAAFF]" fieldToInterp="likeIcon.color" />
+            <ColorFieldInterpolator id="rowPinColor" key="[0.0, 1.0]" keyValue="[0xEBEBEBFF, 0xEBEBEBFF]" fieldToInterp="pinLabel.color" />
+        </Animation>
     </children>
 </component>

@@ -11,12 +11,12 @@
         <field id="advance" type="boolean" alwaysNotify="true" /> <!-- test hook: step the phase one stage -->
     </interface>
     <children>
-        <Animation id="scaleIn" duration="0.5" easeFunction="outQuart">
+        <Animation id="scaleIn" duration="0.3" easeFunction="outQuart">
             <FloatFieldInterpolator id="scaleInOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="poster.opacity" />
             <Vector2DFieldInterpolator id="scaleInScale" key="[0.0, 1.0]" keyValue="[[0.75,0.75],[1.0,1.0]]" fieldToInterp="poster.scale" />
         </Animation>
-        <!-- Not a symmetric reverse of scaleIn: 0.3s linear, not 0.5s outQuart. -->
-        <Animation id="shrinkOut" duration="0.3" easeFunction="linear">
+        <!-- Not a symmetric reverse of scaleIn: 0.2s linear, not 0.3s outQuart. -->
+        <Animation id="shrinkOut" duration="0.2" easeFunction="linear">
             <FloatFieldInterpolator id="shrinkOutOpacity" key="[0.0, 1.0]" keyValue="[1.0, 0.0]" fieldToInterp="poster.opacity" />
             <Vector2DFieldInterpolator id="shrinkOutScale" key="[0.0, 1.0]" keyValue="[[1.0,1.0],[0.75,0.75]]" fieldToInterp="poster.scale" />
         </Animation>

@@ -1,5 +1,6 @@
 ' VideoPlayerButton @SGNode suite — instantiates just the button, sets its scalar input fields, and asserts
-' the rendered child Posters. Pure projection: toggleState picks the icon, focused tints the circle + icon.
+' the rendered child Posters + the focus/nudge animation ranges (the live interpolation runs on the render
+' thread, so endpoints and control are asserted, not intermediate values).
 
 namespace Tests
 
@@ -19,39 +20,92 @@ namespace Tests
             m.assertTrue(m.top.findNode("icon2").visible)
         end function
 
-        @describe("focus tint")
+        @describe("resting tint")
 
-        @it("resting uses the dark circle + light icon; focus inverts to light circle + dark icon")
+        @it("starts with the dark circle + light icons")
         function _()
-            m.top.focused = false
             m.assertEqual(m.top.findNode("background").blendColor, m.top.backgroundColor)
             m.assertEqual(m.top.findNode("icon").blendColor, m.top.iconColor)
-
-            m.top.focused = true
-            m.assertEqual(m.top.findNode("background").blendColor, m.top.focusedBackgroundColor)
-            m.assertEqual(m.top.findNode("icon").blendColor, m.top.focusedIconColor)
+            m.assertEqual(m.top.findNode("icon2").blendColor, m.top.iconColor)
         end function
 
-        @describe("scale pulse")
+        @describe("focus animation")
 
-        @it("gaining focus starts the pulse; losing it does not")
+        @it("gaining focus animates scale and colors from the current values to the focused state")
         function _()
-            anim = m.top.findNode("nudgeAnim")
+            bg = m.top.findNode("background")
+            anim = m.top.findNode("focusAnim")
+            scaleInterp = m.top.findNode("focusScale")
+            bgInterp = m.top.findNode("focusBackgroundColor")
+            iconInterp = m.top.findNode("focusIconColor")
+            icon2Interp = m.top.findNode("focusIcon2Color")
+
             m.top.focused = false
+            bg.blendColor = &h808080FF
+            midway = bg.blendColor
             anim.control = "stop"
+
             m.top.focused = true
             m.assertEqual(anim.control, "start")
-            anim.control = "stop"
+            ' starts from the field's current color, not a fixed endpoint
+            m.assertEqual(bgInterp.keyValue[0], midway)
+            m.assertEqual(bgInterp.keyValue[1], m.top.focusedBackgroundColor)
+            m.assertEqual(iconInterp.keyValue[1], m.top.focusedIconColor)
+            m.assertEqual(icon2Interp.keyValue[1], m.top.focusedIconColor)
+            m.assertEqual(scaleInterp.keyValue[1][0], 1.08)
+            m.assertEqual(scaleInterp.keyValue[1][1], 1.08)
+
+            ' restore the shared node
+            bg.blendColor = m.top.backgroundColor
             m.top.focused = false
-            m.assertEqual(anim.control, "stop")
         end function
 
-        @it("a nudge starts the pulse without a focus change")
+        @it("losing focus settles scale and colors back from the current values")
+        function _()
+            anchor = m.top.findNode("anchor")
+            bg = m.top.findNode("background")
+            anim = m.top.findNode("focusAnim")
+            scaleInterp = m.top.findNode("focusScale")
+            bgInterp = m.top.findNode("focusBackgroundColor")
+
+            m.top.focused = false
+            m.top.focused = true
+            anchor.scale = [1.04, 1.04]
+            bg.blendColor = &h909090FF
+            midway = bg.blendColor
+            m.top.focused = false
+
+            m.assertEqual(anim.control, "start")
+            m.assertFalse(anchor.scale[0] = 1.08, "the settle does not jump to a fixed endpoint")
+            m.assertTrue(Abs(scaleInterp.keyValue[0][0] - 1.04) < 0.001)
+            m.assertEqual(scaleInterp.keyValue[1][0], 1.0)
+            m.assertEqual(scaleInterp.keyValue[1][1], 1.0)
+            m.assertEqual(bgInterp.keyValue[0], midway)
+            m.assertEqual(bgInterp.keyValue[1], m.top.backgroundColor)
+
+            ' restore the shared node
+            anchor.scale = [1.0, 1.0]
+            bg.blendColor = m.top.backgroundColor
+        end function
+
+        @describe("nudge pulse")
+
+        @it("a nudge starts the pulse from the current pulse scale without a focus change")
         function _()
             anim = m.top.findNode("nudgeAnim")
+            scaleInterp = m.top.findNode("nudgeScale")
+            pulseNode = m.top.findNode("pulse")
             anim.control = "stop"
+            pulseNode.scale = [1.03, 1.03]
+
             m.top.nudge = true
             m.assertEqual(anim.control, "start")
+            m.assertTrue(Abs(scaleInterp.keyValue[0][0] - 1.03) < 0.001)
+            m.assertEqual(scaleInterp.keyValue[1][0], 1.06)
+            m.assertEqual(scaleInterp.keyValue[2][0], 1.0)
+
+            ' restore the shared node
+            pulseNode.scale = [1.0, 1.0]
         end function
 
     end class

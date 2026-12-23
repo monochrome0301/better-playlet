@@ -1,53 +1,71 @@
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 ' Round icon button: a pure projection of its focused/toggleState input fields. No focus or key handling —
-' the coordinator owns both via virtual focus. Gaining focus (and the `nudge` pulse) plays a subtle scale
-' pulse so the eye finds the highlighted button.
+' the coordinator owns both via virtual focus. `focused` runs a small scale + color animation (starting from
+' the current values, so rapid focus moves stay smooth); `nudge` plays an extra scale pulse on top.
+
+const FOCUS_SCALE = 1.08
+const NUDGE_PEAK = 1.06
 
 function Init()
     m.background = m.top.findNode("background")
     m.icon = m.top.findNode("icon")
     m.icon2 = m.top.findNode("icon2")
     m.anchor = m.top.findNode("anchor")
+    m.pulse = m.top.findNode("pulse")
+    m.focusAnim = m.top.findNode("focusAnim")
+    m.focusScale = m.top.findNode("focusScale")
+    m.focusBackgroundColor = m.top.findNode("focusBackgroundColor")
+    m.focusIconColor = m.top.findNode("focusIconColor")
+    m.focusIcon2Color = m.top.findNode("focusIcon2Color")
     m.nudgeAnim = m.top.findNode("nudgeAnim")
-    ' scale about the button center so the pulse grows evenly.
-    m.anchor.scaleRotateCenter = [m.background.width / 2, m.background.height / 2]
+    m.nudgeScale = m.top.findNode("nudgeScale")
+    ' scale about the button center so both the focus grow and the pulse grow evenly.
+    center = [m.background.width / 2, m.background.height / 2]
+    m.anchor.scaleRotateCenter = center
+    m.pulse.scaleRotateCenter = center
+
+    ' start at the resting tint (the focus animation moves from here to the focused tint).
+    m.background.blendColor = m.top.backgroundColor
+    m.icon.blendColor = m.top.iconColor
+    m.icon2.blendColor = m.top.iconColor
 
     m.top.ObserveField("focused", FuncName(OnFocused))
-    m.top.ObserveField("toggleState", FuncName(Repaint))
+    m.top.ObserveField("toggleState", FuncName(OnToggleState))
     m.top.ObserveField("nudge", FuncName(OnNudge))
-    Repaint()
+    OnToggleState()
 end function
 
 function OnFocused() as void
-    Repaint()
-    if m.top.focused
-        Pulse()
+    focused = m.top.focused
+    targetScale = [1.0, 1.0]
+    backgroundTarget = m.top.backgroundColor
+    iconTarget = m.top.iconColor
+    if focused
+        targetScale = [FOCUS_SCALE, FOCUS_SCALE]
+        backgroundTarget = m.top.focusedBackgroundColor
+        iconTarget = m.top.focusedIconColor
     end if
+    AnimationUtils.SetVector2D(m.focusScale, m.anchor.scale, targetScale)
+    AnimationUtils.SetColor(m.focusBackgroundColor, m.background.blendColor, backgroundTarget)
+    AnimationUtils.SetColor(m.focusIconColor, m.icon.blendColor, iconTarget)
+    AnimationUtils.SetColor(m.focusIcon2Color, m.icon2.blendColor, iconTarget)
+    AnimationUtils.Start(m.focusAnim)
 end function
 
 function OnNudge() as void
     Pulse()
 end function
 
-' stop-then-start so a rapid second pulse restarts instead of being swallowed mid-flight.
+' stop-then-start from the pulse wrapper's current scale, so a rapid second pulse restarts smoothly.
 function Pulse() as void
-    m.nudgeAnim.control = "stop"
-    m.nudgeAnim.control = "start"
+    current = m.pulse.scale
+    m.nudgeScale.keyValue = [current, [NUDGE_PEAK, NUDGE_PEAK], [1.0, 1.0]]
+    AnimationUtils.Start(m.nudgeAnim)
 end function
 
-function Repaint() as void
-    focused = m.top.focused
-    if focused
-        m.background.blendColor = m.top.focusedBackgroundColor
-        iconColor = m.top.focusedIconColor
-    else
-        m.background.blendColor = m.top.backgroundColor
-        iconColor = m.top.iconColor
-    end if
-    m.icon.blendColor = iconColor
-    m.icon2.blendColor = iconColor
-
+function OnToggleState() as void
     m.icon.visible = m.top.toggleState
     m.icon2.visible = not m.top.toggleState
 end function

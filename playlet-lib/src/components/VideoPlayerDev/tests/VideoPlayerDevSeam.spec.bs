@@ -1671,7 +1671,7 @@ namespace Tests
                 classified[name] = "controller"
             end for
             ' cached child nodes / timers / animations / reusable helpers (structure, not state).
-            for each name in ["chrome", "titleLabel", "secondaryTitleLabel", "clock", "bifDisplay", "trickPlayBar", "spinner", "largePause", "buttonRow", "fullScreenHint", "autoHide", "transportTimer", "liveBadgeHold", "liveEdgeClock", "liveChatTimer", "sleepTimer", "fullScreenHintTimer", "chromeFadeIn", "chromeFadeOut", "minimize", "nowDateTime", "playerMenu", "commentsList", "liveChatList", "commentDetail", "commentReplies", "videoDetails", "relatedVideos", "dearrowIcon"]
+            for each name in ["chrome", "titleArea", "titleLabel", "secondaryTitleLabel", "clock", "bifDisplay", "trickPlayBar", "spinner", "largePause", "buttonRow", "fullScreenHint", "autoHide", "transportTimer", "liveBadgeHold", "liveEdgeClock", "liveChatTimer", "sleepTimer", "fullScreenHintTimer", "chromeFadeIn", "chromeFadeOut", "chromeFadeInOpacity", "chromeFadeInTitle", "chromeFadeInBar", "chromeFadeInButtons", "chromeFadeOutInterp", "minimize", "nowDateTime", "playerMenu", "commentsList", "liveChatList", "commentDetail", "commentReplies", "videoDetails", "relatedVideos", "dearrowIcon"]
                 classified[name] = "node"
             end for
             ' in-flight job handles.

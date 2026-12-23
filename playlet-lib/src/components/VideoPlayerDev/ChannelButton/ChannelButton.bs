@@ -1,14 +1,21 @@
+import "pkg:/components/VideoPlayerDev/AnimationUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 ' Round channel-logo button: the avatar inside the shared button circle, tinted on focus like its neighbours.
-' Multiple channels reuse that circle for up to three overlapping slots; the whole cluster pulses as one focus
-' target. No focus or key handling — the coordinator owns both via virtual focus.
+' Multiple channels reuse that circle for up to three overlapping slots; the whole cluster is one focus
+' target. No focus or key handling — the coordinator owns both via virtual focus. `focused` runs a scale +
+' color animation from the current values; `nudge` plays an extra scale pulse on top.
 
 const CHANNEL_BUTTON_SINGLE_WIDTH = 42
 const CHANNEL_BUTTON_SLOT_STRIDE = 26
+const CHANNEL_FOCUS_SCALE = 1.08
+const CHANNEL_NUDGE_PEAK = 1.06
+const CHANNEL_LABEL_REST_COLOR = &hEBEBEBFF
+const CHANNEL_LABEL_FOCUS_COLOR = &h1F1F1FFF
 
 function Init()
     m.anchor = m.top.findNode("anchor")
+    m.pulse = m.top.findNode("pulse")
     m.single = m.top.findNode("single")
     m.multi = m.top.findNode("multi")
     m.background = m.top.findNode("background")
@@ -16,7 +23,20 @@ function Init()
     m.avatars = [m.top.findNode("avatar0"), m.top.findNode("avatar1"), m.top.findNode("avatar2")]
     m.slots = [m.top.findNode("slot0"), m.top.findNode("slot1"), m.top.findNode("slot2")]
     m.moreLabel = m.top.findNode("moreLabel")
+    m.focusAnim = m.top.findNode("focusAnim")
+    m.focusScale = m.top.findNode("focusScale")
+    m.focusBackgroundColor = m.top.findNode("focusBackgroundColor")
+    m.focusBackgroundColors = [m.top.findNode("focusBackground0Color"), m.top.findNode("focusBackground1Color"), m.top.findNode("focusBackground2Color")]
+    m.focusMoreLabelColor = m.top.findNode("focusMoreLabelColor")
     m.nudgeAnim = m.top.findNode("nudgeAnim")
+    m.nudgeScale = m.top.findNode("nudgeScale")
+
+    ' start at the resting tint (the focus animation moves from here to the focused tint).
+    m.background.blendColor = m.top.backgroundColor
+    for each background in m.backgrounds
+        background.blendColor = m.top.backgroundColor
+    end for
+    m.moreLabel.color = CHANNEL_LABEL_REST_COLOR
 
     m.top.ObserveField("focused", FuncName(OnFocused))
     m.top.ObserveField("nudge", FuncName(OnNudge))
@@ -25,20 +45,33 @@ function Init()
 end function
 
 function OnFocused() as void
-    Repaint()
-    if m.top.focused
-        Pulse()
+    focused = m.top.focused
+    targetScale = [1.0, 1.0]
+    tint = m.top.backgroundColor
+    labelColor = CHANNEL_LABEL_REST_COLOR
+    if focused
+        targetScale = [CHANNEL_FOCUS_SCALE, CHANNEL_FOCUS_SCALE]
+        tint = m.top.focusedBackgroundColor
+        labelColor = CHANNEL_LABEL_FOCUS_COLOR
     end if
+    AnimationUtils.SetVector2D(m.focusScale, m.anchor.scale, targetScale)
+    AnimationUtils.SetColor(m.focusBackgroundColor, m.background.blendColor, tint)
+    for i = 0 to 2
+        AnimationUtils.SetColor(m.focusBackgroundColors[i], m.backgrounds[i].blendColor, tint)
+    end for
+    AnimationUtils.SetColor(m.focusMoreLabelColor, m.moreLabel.color, labelColor)
+    AnimationUtils.Start(m.focusAnim)
 end function
 
 function OnNudge() as void
     Pulse()
 end function
 
-' stop-then-start so a rapid second pulse restarts instead of being swallowed mid-flight.
+' stop-then-start from the pulse wrapper's current scale, so a rapid second pulse restarts smoothly.
 function Pulse() as void
-    m.nudgeAnim.control = "stop"
-    m.nudgeAnim.control = "start"
+    current = m.pulse.scale
+    m.nudgeScale.keyValue = [current, [CHANNEL_NUDGE_PEAK, CHANNEL_NUDGE_PEAK], [1.0, 1.0]]
+    AnimationUtils.Start(m.nudgeAnim)
 end function
 
 function OnAvatarsChanged() as void
@@ -49,8 +82,7 @@ function OnAvatarsChanged() as void
 
     if not multi
         m.top.buttonWidth = CHANNEL_BUTTON_SINGLE_WIDTH
-        m.anchor.scaleRotateCenter = [CHANNEL_BUTTON_SINGLE_WIDTH / 2, CHANNEL_BUTTON_SINGLE_WIDTH / 2]
-        Repaint()
+        SetScaleCenters(CHANNEL_BUTTON_SINGLE_WIDTH)
         return
     end if
 
@@ -61,7 +93,7 @@ function OnAvatarsChanged() as void
     end if
     width = CHANNEL_BUTTON_SINGLE_WIDTH + (slotsShown - 1) * CHANNEL_BUTTON_SLOT_STRIDE
     m.top.buttonWidth = width
-    m.anchor.scaleRotateCenter = [width / 2, CHANNEL_BUTTON_SINGLE_WIDTH / 2]
+    SetScaleCenters(width)
 
     overflow = count > 3
     for i = 0 to 2
@@ -81,19 +113,11 @@ function OnAvatarsChanged() as void
             end if
         end if
     end for
-    Repaint()
 end function
 
-function Repaint() as void
-    tint = m.top.backgroundColor
-    if m.top.focused
-        tint = m.top.focusedBackgroundColor
-        m.moreLabel.color = "#1F1F1FFF"
-    else
-        m.moreLabel.color = "#EBEBEBFF"
-    end if
-    m.background.blendColor = tint
-    for each background in m.backgrounds
-        background.blendColor = tint
-    end for
+' Both the focus grow (anchor) and the nudge pop (pulse) scale about the cluster center.
+function SetScaleCenters(width as integer) as void
+    center = [width / 2, CHANNEL_BUTTON_SINGLE_WIDTH / 2]
+    m.anchor.scaleRotateCenter = center
+    m.pulse.scaleRotateCenter = center
 end function

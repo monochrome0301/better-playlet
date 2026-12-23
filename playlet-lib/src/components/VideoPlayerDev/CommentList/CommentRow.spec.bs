@@ -1,0 +1,35 @@
+' CommentRow @SGNode suite — asserts the focus color fade starts from each label's current color and ends on
+' the focused or resting tint (the live interpolation runs on the render thread).
+
+namespace Tests
+
+    @SGNode("CommentRow")
+    @suite
+    class CommentRowTests extends Rooibos.BaseTestSuite
+
+        @describe("CommentRow — focus color fade")
+
+        @it("fades the label colors on focus from the current color to the focused and resting tints")
+        function _()
+            anim = m.top.findNode("focusAnim")
+            author = m.top.findNode("authorLabel")
+            authorInterp = m.top.findNode("rowAuthorColor")
+            metaInterp = m.top.findNode("rowMetaColor")
+            anim.control = "stop"
+            author.color = &h808080FF
+            midway = author.color
+
+            m.top.itemHasFocus = true
+            m.assertEqual(anim.control, "start")
+            m.assertEqual(authorInterp.keyValue[0], midway)
+            m.assertEqual(authorInterp.keyValue[1], &h1A1A1AFF)
+            m.assertEqual(metaInterp.keyValue[1], &h3C3C3CFF)
+
+            m.top.itemHasFocus = false
+            m.assertEqual(authorInterp.keyValue[1], &hEBEBEBFF)
+            m.assertEqual(metaInterp.keyValue[1], &hAAAAAAFF)
+        end function
+
+    end class
+
+end namespace
