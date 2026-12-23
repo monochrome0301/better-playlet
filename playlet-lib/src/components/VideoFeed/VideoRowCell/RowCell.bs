@@ -1,3 +1,38 @@
+' The RowList item component receives focus fields: it publishes focus changes
+' through m.global because RowList does not expose itself via getParent().
+function OnItemHasFocusChange() as void
+    if m.top.itemContent = invalid
+        return
+    end if
+
+    if not m.global.hasField("previewFocus")
+        m.global.addField("previewFocus", "assocarray", true)
+    end if
+
+    if not m.top.itemHasFocus
+        m.global.previewFocus = { cell: m.top, content: m.top.itemContent, focused: false }
+        return
+    end if
+
+    focus = {
+        cell: m.top
+        content: m.top.itemContent
+        focused: true
+    }
+    videoCell = m.top.findNode("VideoRowCell")
+    if videoCell <> invalid
+        thumbnail = videoCell.findNode("thumbnail")
+        if thumbnail <> invalid
+            rect = thumbnail.sceneBoundingRect()
+            if rect <> invalid and rect.width > 0 and rect.height > 0
+                focus.rect = rect
+            end if
+        end if
+    end if
+
+    m.global.previewFocus = focus
+end function
+
 ' Note: we use aliases and not references to sub cells that we initialize on Init() because
 '       of a rare bug / race condition where the cells are not initialized
 function OnContentSet() as void
@@ -43,5 +78,9 @@ function OnContentSet() as void
 
     if m.top.loadingRowCellVisible
         m.top.loadingRowCellIndex = m.top.index
+    end if
+
+    if m.top.itemHasFocus
+        OnItemHasFocusChange()
     end if
 end function

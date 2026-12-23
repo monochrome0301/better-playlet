@@ -1,0 +1,206 @@
+import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+' Hover preview rules and stream choice. Pure functions so the feed's focus/timer plumbing
+' stays in VideoRowList and the job keeps the backend/auth work.
+namespace VideoPreview
+
+    ' Shorter videos are not worth previewing: the card already shows almost all of it.
+    const MIN_VIDEO_SECONDS = 30
+    ' Start a bit into the video, past the cold open most videos have.
+    const START_SECONDS = 30
+    const DEFAULT_DWELL_SECONDS = 2
+    const DEFAULT_CLIP_SECONDS = 6
+    const MIN_DWELL_SECONDS = 1
+    const MAX_DWELL_SECONDS = 10
+    const MIN_CLIP_SECONDS = 2
+    const MAX_CLIP_SECONDS = 30
+    ' A preview that never reaches "playing" must release the video player.
+    const START_TIMEOUT_SECONDS = 10
+    ' The card is 350x196; 360p is the smallest format that still looks sharp there.
+    const PREFERRED_HEIGHT = 360
+
+    function DwellSeconds(seconds as integer) as integer
+        return ClampSeconds(seconds, MIN_DWELL_SECONDS, MAX_DWELL_SECONDS, DEFAULT_DWELL_SECONDS)
+    end function
+
+    function ClipSeconds(seconds as integer) as integer
+        return ClampSeconds(seconds, MIN_CLIP_SECONDS, MAX_CLIP_SECONDS, DEFAULT_CLIP_SECONDS)
+    end function
+
+    function ClampSeconds(value as integer, minSeconds as integer, maxSeconds as integer, fallback as integer) as integer
+        if value <= 0
+            return fallback
+        end if
+        if value < minSeconds
+            return minSeconds
+        end if
+        if value > maxSeconds
+            return maxSeconds
+        end if
+        return value
+    end function
+
+    function IsEligible(lengthSeconds as integer, liveNow as boolean, isUpcoming as boolean) as boolean
+        if liveNow or isUpcoming
+            return false
+        end if
+        if lengthSeconds > 0 and lengthSeconds < MIN_VIDEO_SECONDS
+            return false
+        end if
+        return true
+    end function
+
+    function StartSeconds(lengthSeconds as integer) as integer
+        if lengthSeconds <= 0
+            return 0
+        end if
+        ' Leave room for the clip plus a small margin at the end.
+        if lengthSeconds < START_SECONDS + 20
+            return 0
+        end if
+        return START_SECONDS
+    end function
+
+    ' Prefer adaptive DASH via the local DashRouter (same path as the main player: works when
+    ' YouTube omits muxed formats and seeks cleanly to startSeconds). Fall back to muxed MP4
+    ' and then HLS.
+    function BuildPreviewStreams(metadata as object, instance as string, videoLoadId as string, playletServerPort as integer) as object
+        streams = []
+        if not IsAssociativeArray(metadata)
+            return streams
+        end if
+
+        if HasPlayableAdaptiveFormat(metadata.adaptiveFormats) and playletServerPort > 0 and not StringUtils.IsNullOrEmpty(videoLoadId)
+            videoId = ValidString(metadata.videoId)
+            dashUrl = `http://127.0.0.1:${playletServerPort}/api/dash?videoLoadId=${videoLoadId}&quality=360p`
+            if not StringUtils.IsNullOrEmpty(videoId)
+                dashUrl = `http://127.0.0.1:${playletServerPort}/api/dash?v=${videoId}&videoLoadId=${videoLoadId}&quality=360p`
+            end if
+            streams.push({
+                url: dashUrl
+                streamFormat: ""
+            })
+        end if
+
+        format = PickFormat(metadata.formatStreams)
+        if format <> invalid
+            streams.push({
+                url: AddInstance(ValidString(format.url), instance)
+                streamFormat: "mp4"
+            })
+        end if
+
+        hlsUrl = AddInstance(ValidString(metadata.hlsUrl), instance)
+        if not StringUtils.IsNullOrEmpty(hlsUrl)
+            streams.push({
+                url: hlsUrl
+                streamFormat: "hls"
+            })
+        end if
+
+        return streams
+    end function
+
+    function HasPlayableAdaptiveFormat(formats as dynamic) as boolean
+        if not IsArray(formats)
+            return false
+        end if
+        for each format in formats
+            if IsAssociativeArray(format) and not StringUtils.IsNullOrEmpty(ValidString(format.url))
+                return true
+            end if
+        end for
+        return false
+    end function
+
+    ' Muxed formats start far faster than a generated DASH/HLS manifest, which is what a
+    ' six-second preview needs. HLS is the fallback when the backend sent no muxed format.
+    function PickStreamUrl(metadata as object, instance as string) as object
+        if not IsAssociativeArray(metadata)
+            return {}
+        end if
+
+        format = PickFormat(metadata.formatStreams)
+        if format <> invalid
+            return {
+                url: AddInstance(ValidString(format.url), instance)
+                streamFormat: "mp4"
+            }
+        end if
+
+        hlsUrl = AddInstance(ValidString(metadata.hlsUrl), instance)
+        if StringUtils.IsNullOrEmpty(hlsUrl)
+            return {}
+        end if
+
+        return {
+            url: hlsUrl
+            streamFormat: "hls"
+        }
+    end function
+
+    function PickFormat(formats as dynamic) as dynamic
+        if not IsArray(formats)
+            return invalid
+        end if
+
+        fallback = invalid
+        best = invalid
+        bestHeight = 0
+        for each format in formats
+            if not IsAssociativeArray(format)
+                continue for
+            end if
+            if StringUtils.IsNullOrEmpty(ValidString(format.url))
+                continue for
+            end if
+            if fallback = invalid
+                fallback = format
+            end if
+            height = FormatHeight(format)
+            if height > 0 and (best = invalid or Abs(height - PREFERRED_HEIGHT) < Abs(bestHeight - PREFERRED_HEIGHT))
+                best = format
+                bestHeight = height
+            end if
+        end for
+
+        if best <> invalid
+            return best
+        end if
+        return fallback
+    end function
+
+    function FormatHeight(format as object) as integer
+        height = ValidInt(format.height)
+        if height > 0
+            return height
+        end if
+
+        qualityLabel = ValidString(format.qualityLabel)
+        pIndex = qualityLabel.InStr("p")
+        if pIndex > 0
+            return ValidInt(qualityLabel.Left(pIndex).ToInt())
+        end if
+
+        resolution = ValidString(format.resolution)
+        xIndex = resolution.InStr("x")
+        if xIndex > 0
+            return ValidInt(resolution.Mid(xIndex + 1).ToInt())
+        end if
+
+        return 0
+    end function
+
+    ' Invidious sends format urls relative to its instance; Innertube sends absolute ones.
+    function AddInstance(url as string, instance as string) as string
+        if StringUtils.IsNullOrEmpty(url)
+            return ""
+        end if
+        if url.StartsWith("/") and not StringUtils.IsNullOrEmpty(instance)
+            return instance + url
+        end if
+        return url
+    end function
+
+end namespace

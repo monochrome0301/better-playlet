@@ -60,8 +60,8 @@ namespace Http
             m.reportedLiveHeadFailure = false
         end function
 
-        ' Returns the metadata of video load `videoLoadId`, or invalid when the player holds
-        ' another load. A new load also resets the live state.
+        ' Returns the metadata of video load `videoLoadId`, or invalid when neither the main
+        ' player nor an active feed preview holds that load. A new load also resets the live state.
         function GetMetadata(videoLoadId as string) as dynamic
             if m.cachedVideoLoadId = videoLoadId
                 return m.cachedMetadata
@@ -69,6 +69,17 @@ namespace Http
 
             content = ObjectUtils.DigUnsafe(m.videoQueueNode, ["player", "content"])
             if content = invalid or ValidString(content.videoLoadId) <> videoLoadId
+                content = invalid
+                videoContainer = ObjectUtils.DigUnsafe(m.videoQueueNode, ["videoContainer"])
+                if IsNode(videoContainer)
+                    previewVideo = videoContainer.findNode("VideoFeedPreview")
+                    previewContent = ObjectUtils.DigUnsafe(previewVideo, ["content"])
+                    if previewContent <> invalid and ValidString(previewContent.videoLoadId) = videoLoadId
+                        content = previewContent
+                    end if
+                end if
+            end if
+            if content = invalid
                 return invalid
             end if
             metadata = content.metadata

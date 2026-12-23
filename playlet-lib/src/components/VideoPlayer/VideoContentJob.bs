@@ -2,6 +2,7 @@ import "pkg:/components/ContentNode/ProfileContentAuthTokenUtils.bs"
 import "pkg:/components/Dialog/DialogUtils.bs"
 import "pkg:/components/Services/Innertube/InnertubeService.bs"
 import "pkg:/components/Services/Invidious/InvidiousService.bs"
+import "pkg:/components/VideoFeed/VideoPreview.bs"
 import "pkg:/source/utils/CancellationUtils.bs"
 import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/MessagePortUtils.bs"
@@ -18,6 +19,10 @@ end enum
 function ExecuteJob() as void
     input = JobGetInput()
 
+    ' A preview only needs a playable url: no DRM, captions, queue side effects, or error
+    ' dialogs. Its failures are silent because the feed card keeps the thumbnail.
+    isPreview = input.DoesExist("preview") and ValidBool(input.preview)
+
     contentNode = input.content
     invidiousNode = input.invidious
     innertubeNode = input.innertube
@@ -32,13 +37,23 @@ function ExecuteJob() as void
     end if
 
     if preferencesNode["backend.selected"] = "invidious" and StringUtils.IsNullOrEmpty(preferencesNode["invidious.instance"])
+        if isPreview
+            JobSuccessData({ url: "" })
+            return
+        end if
         SwitchBackendToPlaylet(preferencesNode)
     end if
 
-    DeleteFile("cachefs:/last_generated_dash.xml")
-    DeleteFile("cachefs:/last_generated_hls.m3u8")
+    if not isPreview
+        DeleteFile("cachefs:/last_generated_dash.xml")
+        DeleteFile("cachefs:/last_generated_hls.m3u8")
+    end if
 
     if StringUtils.IsNullOrEmpty(contentNode.videoId)
+        if isPreview
+            JobSuccessData({ url: "" })
+            return
+        end if
         JobError("Can't load video information: videoId is missing")
         return
     end if
@@ -59,6 +74,10 @@ function ExecuteJob() as void
             return
         end if
         if sessionData.error <> invalid
+            if isPreview
+                JobSuccessData({ url: "" })
+                return
+            end if
             JobError(sessionData.error)
             return
         end if
@@ -70,6 +89,10 @@ function ExecuteJob() as void
         if profile <> invalid and profile.type = "youtube"
             auth = ProfileContentAuthTokenUtils.EnsureFreshAccessToken(profile)
             if auth.state = ProfileContentAuthTokenUtils.AccessTokenState.NeedsReauth
+                if isPreview
+                    JobSuccessData({ url: "" })
+                    return
+                end if
                 JobError(Locale.Dialogs.ProfileNeedsReauthMessage)
                 return
             end if
@@ -89,6 +112,7 @@ function ExecuteJob() as void
             "onBehalfOfUser": onBehalfOfUser
             "profileNode": profileNode
             "profilesService": profilesService
+            "fetchNext": not isPreview
         })
         if IsAssociativeArray(metadata)
             contentNode.addFields({
@@ -98,7 +122,7 @@ function ExecuteJob() as void
             })
         end if
     else
-        metadata = service.GetVideoMetadata(contentNode.videoId, { cancellation: m.top.cancellation })
+        metadata = service.GetVideoMetadata(contentNode.videoId, { cancellation: cancellation })
     end if
 
     if JobIsCancelled()
@@ -107,6 +131,11 @@ function ExecuteJob() as void
     end if
 
     if metadata = invalid
+        if isPreview
+            LogWarn("Preview skipped (invalid metadata):", contentNode.videoId)
+            JobSuccessData({ url: "" })
+            return
+        end if
         JobError("Failed to get video metadata")
         return
     end if
@@ -125,9 +154,49 @@ function ExecuteJob() as void
     ' Identifies this video load (one metadata fetch).
     videoLoadId = StringUtils.RandomId()
     if metadata.error <> invalid
+        if isPreview
+            LogWarn("Preview skipped (metadata error):", contentNode.videoId, metadata.error)
+            JobSuccessData({ url: "" })
+            return
+        end if
         ' Adding metadata allows us to play next recommended video after displaying the error
         contentNode.addFields({ metadata: metadata, videoLoadId: videoLoadId })
         JobError(metadata.error)
+        return
+    end if
+
+    if isPreview
+        ' Live/DRM previews would need a manifest or a license; both are out of scope.
+        if ValidBool(metadata.liveNow) or not StringUtils.IsNullOrEmpty(ValidString(metadata.drmParams))
+            LogInfo("Preview skipped (live/DRM):", contentNode.videoId)
+            JobSuccessData({ url: "" })
+            return
+        end if
+
+        if StringUtils.IsNullOrEmpty(ValidString(metadata.videoId))
+            metadata.videoId = contentNode.videoId
+        end if
+
+        streams = VideoPreview.BuildPreviewStreams(metadata, service.GetInstance(), videoLoadId, ValidInt(playletServerPort))
+        if streams.Count() = 0
+            LogInfo("Preview skipped (no stream):", contentNode.videoId)
+            JobSuccessData({ url: "" })
+            return
+        end if
+
+        lengthSeconds = ValidInt(metadata.lengthSeconds)
+        if lengthSeconds <= 0 and input.DoesExist("lengthSeconds")
+            lengthSeconds = ValidInt(input.lengthSeconds)
+        end if
+        LogInfo("Preview streams:", contentNode.videoId, "count:", streams.Count(), "first:", streams[0].url)
+        JobSuccessData({
+            url: streams[0].url
+            streamFormat: streams[0].streamFormat
+            streams: streams
+            videoLoadId: videoLoadId
+            metadata: metadata
+            startSeconds: VideoPreview.StartSeconds(lengthSeconds)
+        })
         return
     end if
 

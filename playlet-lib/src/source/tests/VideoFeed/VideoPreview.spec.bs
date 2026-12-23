@@ -1,0 +1,147 @@
+import "pkg:/components/VideoFeed/VideoPreview.bs"
+
+namespace Tests
+
+    @suite
+    class VideoPreviewTests extends Rooibos.BaseTestSuite
+
+        @describe("VideoPreview.IsEligible")
+
+        @it("rejects live and upcoming videos")
+        function _()
+            m.assertFalse(VideoPreview.IsEligible(600, true, false))
+            m.assertFalse(VideoPreview.IsEligible(600, false, true))
+            m.assertTrue(VideoPreview.IsEligible(600, false, false))
+        end function
+
+        @it("rejects videos shorter than 30 seconds, but previews unknown lengths")
+        function _()
+            m.assertFalse(VideoPreview.IsEligible(20, false, false))
+            m.assertTrue(VideoPreview.IsEligible(0, false, false))
+        end function
+
+        @describe("VideoPreview.StartSeconds")
+
+        @it("starts at 30 seconds only when the clip fits")
+        function _()
+            m.assertEqual(VideoPreview.StartSeconds(600), 30)
+            m.assertEqual(VideoPreview.StartSeconds(45), 0)
+            m.assertEqual(VideoPreview.StartSeconds(0), 0)
+        end function
+
+        @describe("VideoPreview.DwellSeconds")
+
+        @it("clamps to 1..10 and falls back to 2")
+        function _()
+            m.assertEqual(VideoPreview.DwellSeconds(0), 2)
+            m.assertEqual(VideoPreview.DwellSeconds(4), 4)
+            m.assertEqual(VideoPreview.DwellSeconds(99), 10)
+        end function
+
+        @describe("VideoPreview.ClipSeconds")
+
+        @it("clamps to 2..30 and falls back to 6")
+        function _()
+            m.assertEqual(VideoPreview.ClipSeconds(0), 6)
+            m.assertEqual(VideoPreview.ClipSeconds(8), 8)
+            m.assertEqual(VideoPreview.ClipSeconds(999), 30)
+        end function
+
+        @describe("VideoPreview.FormatHeight")
+
+        @it("reads height, quality label and resolution")
+        function _()
+            m.assertEqual(VideoPreview.FormatHeight({ height: 480 }), 480)
+            m.assertEqual(VideoPreview.FormatHeight({ qualityLabel: "720p" }), 720)
+            m.assertEqual(VideoPreview.FormatHeight({ resolution: "640x360" }), 360)
+            m.assertEqual(VideoPreview.FormatHeight({}), 0)
+        end function
+
+        @describe("VideoPreview.PickStreamUrl")
+
+        @it("picks the muxed format closest to 360p")
+        function _()
+            metadata = {
+                formatStreams: [
+                    { url: "https://example.com/720", height: 720 }
+                    { url: "https://example.com/240", height: 240 }
+                    { url: "https://example.com/360", height: 360 }
+                ]
+            }
+            stream = VideoPreview.PickStreamUrl(metadata, "")
+            m.assertEqual(stream.url, "https://example.com/360")
+            m.assertEqual(stream.streamFormat, "mp4")
+        end function
+
+        @it("skips formats without a url")
+        function _()
+            metadata = {
+                formatStreams: [
+                    { height: 360 }
+                    { url: "https://example.com/480", height: 480 }
+                ]
+            }
+            m.assertEqual(VideoPreview.PickStreamUrl(metadata, "").url, "https://example.com/480")
+        end function
+
+        @it("prefixes relative urls with the instance")
+        function _()
+            metadata = { formatStreams: [{ url: "/videoplayback?itag=18", height: 360 }] }
+            m.assertEqual(VideoPreview.PickStreamUrl(metadata, "https://inv.example").url, "https://inv.example/videoplayback?itag=18")
+        end function
+
+        @it("falls back to HLS when there is no muxed format")
+        function _()
+            metadata = { hlsUrl: "https://example.com/master.m3u8" }
+            stream = VideoPreview.PickStreamUrl(metadata, "")
+            m.assertEqual(stream.url, "https://example.com/master.m3u8")
+            m.assertEqual(stream.streamFormat, "hls")
+        end function
+
+        @it("returns no url when nothing plays")
+        function _()
+            m.assertEqual(ValidString(VideoPreview.PickStreamUrl({}, "").url), "")
+            m.assertEqual(ValidString(VideoPreview.PickStreamUrl(invalid, "").url), "")
+        end function
+
+        @describe("VideoPreview.BuildPreviewStreams")
+
+        @it("prefers DASH via local server then falls back to muxed mp4 and hls")
+        function _()
+            metadata = {
+                videoId: "abc123"
+                adaptiveFormats: [{ url: "https://example.com/adaptive" }]
+                formatStreams: [{ url: "https://example.com/360", qualityLabel: "360p" }]
+                hlsUrl: "https://example.com/master.m3u8"
+            }
+            streams = VideoPreview.BuildPreviewStreams(metadata, "", "load1", 8888)
+            m.assertEqual(streams.Count(), 3)
+            m.assertEqual(streams[0].url, "http://127.0.0.1:8888/api/dash?v=abc123&videoLoadId=load1&quality=360p")
+            m.assertEqual(streams[0].streamFormat, "")
+            m.assertEqual(streams[1].url, "https://example.com/360")
+            m.assertEqual(streams[1].streamFormat, "mp4")
+            m.assertEqual(streams[2].url, "https://example.com/master.m3u8")
+            m.assertEqual(streams[2].streamFormat, "hls")
+        end function
+
+        @it("skips DASH when there is no playable adaptive url or server port")
+        function _()
+            metadata = {
+                videoId: "abc123"
+                adaptiveFormats: [{ itag: "134" }]
+                formatStreams: [{ url: "https://example.com/360", height: 360 }]
+            }
+            streams = VideoPreview.BuildPreviewStreams(metadata, "", "load1", 8888)
+            m.assertEqual(streams.Count(), 1)
+            m.assertEqual(streams[0].streamFormat, "mp4")
+
+            streamsNoPort = VideoPreview.BuildPreviewStreams({
+                videoId: "abc123"
+                adaptiveFormats: [{ url: "https://example.com/adaptive" }]
+            }, "", "load1", 0)
+            m.assertEqual(streamsNoPort.Count(), 0)
+        end function
+
+    end class
+
+end namespace

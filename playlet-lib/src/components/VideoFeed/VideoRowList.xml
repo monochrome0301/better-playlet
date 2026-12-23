@@ -2,12 +2,18 @@
     <interface>
         <field id="appController" type="node" bind="/AppController" />
         <field id="invidious" type="node" bind="/Invidious" />
+        <field id="innertube" type="node" bind="/Innertube" />
+        <field id="loungeService" type="node" bind="/LoungeService" />
+        <field id="preferences" type="node" bind="/Preferences" />
         <field id="profilesService" type="node" bind="/ProfilesService" />
         <field id="videoQueue" type="node" bind="/VideoQueue" />
         <field id="bookmarksService" type="node" bind="/BookmarksService" />
         <field id="jobQueue" type="node" bind="/JobQueue" />
+        <field id="webServer" type="node" bind="/WebServer" />
         <field id="screen" type="node" />
         <field id="feeds" type="array" onChange="OnFeedsChange" />
+        <!-- Only the home feed sets this: other feeds keep their cards static. -->
+        <field id="previewsEnabled" type="boolean" value="false" />
         <!-- 
             someContentReady is a field specifically for the search screen.
             It is set to true when there are some search results
@@ -22,4 +28,8 @@
         <function name="OpenPlaylistChannel" />
         <function name="Refresh" />
     </interface>
+    <children>
+        <Timer id="previewDwellTimer" repeat="false" />
+        <Timer id="previewStopTimer" repeat="false" />
+    </children>
 </component>

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Home feed previews: resting on a video card plays a short muted clip over its thumbnail. Settings control whether it is on, the delay before it starts, and how long it plays
 - Animated GIFs in the player's comments: each comment's attached GIF shows in the comment row and in the maximized reader, and plays while it is on screen. On devices without `AnimatedImage` support the first frame is shown instead, and if the image cannot be displayed at all, YouTube's own message explains why
 
 ## [0.48.11] - 2026-11-21

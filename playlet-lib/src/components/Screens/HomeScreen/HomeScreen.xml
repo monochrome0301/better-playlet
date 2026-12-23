@@ -20,6 +20,7 @@
             showRowLabel="[true]"
             rowFocusAnimationStyle="floatingfocus"
             variableWidthItems="true"
+            previewsEnabled="true"
             focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png"
         />
     </children>

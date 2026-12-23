@@ -5,8 +5,10 @@ import "pkg:/components/JobSystem/Jobs.bs"
 import "pkg:/components/JobSystem/JobSystem.bs"
 import "pkg:/components/Navigation/LongPress.bs"
 import "pkg:/components/PlaylistView/PlaylistUtils.bs"
+import "pkg:/components/Services/Innertube/Constants.bs"
 import "pkg:/components/Services/Invidious/InvidiousToContentNode.bs"
 import "pkg:/components/VideoFeed/FeedLoadState.bs"
+import "pkg:/components/VideoFeed/VideoPreview.bs"
 import "pkg:/source/utils/DisposableObserve.bs"
 import "pkg:/source/utils/ErrorUtils.bs"
 import "pkg:/source/utils/Logging.bs"
@@ -17,6 +19,8 @@ import "pkg:/source/utils/Types.bs"
 ' E.g. Subscriptions, Watch History and Playlists can be empty
 function Init()
     m.pendingLoadJobs = {}
+    m.previewDwellTimer = m.top.findNode("previewDwellTimer")
+    m.previewStopTimer = m.top.findNode("previewStopTimer")
 end function
 
 function OnNodeReady()
@@ -25,6 +29,13 @@ function OnNodeReady()
     DisposableObserveField(m.top, "rowItemSelected", FuncName(OnRealRowItemSelected))
     DisposableObserveField(m.top, "focusedChild", FuncName(OnFocusedChildChange))
     DisposableObserveField(m.top, "visible", FuncName(OnVisibilityChange))
+    DisposableObserveField(m.previewDwellTimer, "fire", FuncName(OnPreviewDwell))
+    DisposableObserveField(m.previewStopTimer, "fire", FuncName(OnPreviewStop))
+    if not m.global.hasField("previewFocus")
+        m.global.addField("previewFocus", "assocarray", true)
+    end if
+    DisposableObserveFieldScoped(m.global, "previewFocus", FuncName(OnPreviewFocus))
+    DisposableObserveFieldScoped(m.videoQueue, "player", FuncName(OnPreviewPlayerChange))
 
     ' TODO:P1 Reload when subscriptions change
     DisposableObserveFieldScoped(m.profilesService, "currentProfileChanged", FuncName(OnCurrentProfileChanged))
@@ -32,14 +43,22 @@ function OnNodeReady()
 end function
 
 function OnFocusedChildChange() as void
-    if m.top.hasFocus()
+    if m.top.isInFocusChain()
         LoadRowsIfNeeded()
+        StartPreviewForFocusedItem()
+    else
+        ClearVideoPreview()
     end if
 end function
 
 function OnVisibilityChange()
     if m.top.visible = true
         LoadRowsIfNeeded()
+        if m.top.isInFocusChain()
+            StartPreviewForFocusedItem()
+        end if
+    else
+        ClearVideoPreview()
     end if
 end function
 
@@ -49,6 +68,9 @@ end function
 
 function OnItemFocused()
     LoadRowsIfNeeded()
+    if StringUtils.IsNullOrEmpty(ValidString(m.previewVideoId))
+        StartPreviewForFocusedItem()
+    end if
 end function
 
 function OnRowItemFocused(event as object) as void
@@ -62,6 +84,12 @@ function OnRowItemFocused(event as object) as void
     rowItemIndex = index[1]
 
     row = m.top.content.GetChild(rowIndex)
+    if row = invalid
+        return
+    end if
+    if rowItemIndex >= 0 and rowItemIndex < row.getChildCount()
+        StartPreviewForContent(row.getChild(rowItemIndex))
+    end if
     if not row.loadState = FeedLoadState.LoadedPage
         return
     end if
@@ -72,6 +100,8 @@ function OnRowItemFocused(event as object) as void
 end function
 
 function OnRowItemSelected(index as object) as void
+    ClearVideoPreview()
+
     content = m.top.content
     if content = invalid
         return
@@ -115,6 +145,8 @@ function OnRowItemSelected(index as object) as void
 end function
 
 function OnRowItemLongPressed(index as object) as void
+    ClearVideoPreview()
+
     content = m.top.content
     if content = invalid
         return
@@ -254,6 +286,9 @@ function OnVideoRowListContentJobDone(event as object) as void
     end if
 
     LoadRowsIfNeeded()
+    if StringUtils.IsNullOrEmpty(ValidString(m.previewVideoId))
+        StartPreviewForFocusedItem()
+    end if
 end function
 
 function LoadRowsIfNeeded() as void
@@ -333,6 +368,9 @@ function OnVideoRowListRowContentJobDone(event as object) as void
     end if
 
     LoadRowsIfNeeded()
+    if StringUtils.IsNullOrEmpty(ValidString(m.previewVideoId))
+        StartPreviewForFocusedItem()
+    end if
 end function
 
 function OnRealRowItemSelected()
@@ -363,11 +401,491 @@ function OnKeyEvent(key as string, press as boolean) as boolean
 end function
 
 function OnDispose()
+    ClearVideoPreview()
     CancelCurrentJobs()
     DisposeObservers()
     m.top.screen = invalid
     m.top.content = invalid
     m.top.itemComponentName = invalid
+end function
+
+'-------------------------------------------------------------------------------
+' Focus preview: lingering on a video card plays a short muted clip over its
+' thumbnail. RowList events drive the dwell timer directly; RowCell publishes
+' its live thumbnail rect on m.global.
+'-------------------------------------------------------------------------------
+
+function CanShowPreview() as boolean
+    if not ValidBool(m.top.previewsEnabled) or not m.top.visible or not m.top.isInFocusChain()
+        return false
+    end if
+    if m.videoQueue = invalid or m.videoQueue.player <> invalid
+        return false
+    end if
+    if m.preferences = invalid or not ValidBool(m.preferences["playback.feed_previews"])
+        return false
+    end if
+    return true
+end function
+
+function IsValidRect(rect as dynamic) as boolean
+    return IsAssociativeArray(rect) and rect.width <> invalid and rect.height <> invalid and rect.width > 0 and rect.height > 0
+end function
+
+function OnPreviewFocus(event as object) as void
+    if not ValidBool(m.top.previewsEnabled)
+        return
+    end if
+    focus = event.getData()
+    if not IsAssociativeArray(focus) or focus.cell = invalid
+        return
+    end if
+
+    if ValidBool(focus.focused)
+        content = focus.content
+        if content = invalid
+            content = focus.cell.itemContent
+        end if
+        StartPreviewForContent(content, focus.cell, focus.rect)
+    else
+        OnRowCellUnfocused(focus.cell)
+    end if
+end function
+
+function StartPreviewForFocusedItem() as void
+    if not CanShowPreview()
+        return
+    end if
+    focusedItem = GetFocusedRowItem()
+    if focusedItem = invalid
+        return
+    end if
+    cell = invalid
+    rect = invalid
+    if m.global.hasField("previewFocus")
+        focus = m.global.previewFocus
+        if IsAssociativeArray(focus) and ValidBool(focus.focused) and focus.cell <> invalid
+            focusContent = focus.content
+            if focusContent = invalid
+                focusContent = focus.cell.itemContent
+            end if
+            if focusContent <> invalid and ValidString(focusContent.videoId) = ValidString(focusedItem.videoId)
+                cell = focus.cell
+                rect = focus.rect
+            end if
+        end if
+    end if
+    StartPreviewForContent(focusedItem, cell, rect)
+end function
+
+function GetCellThumbnailRect(cell as object) as dynamic
+    if cell = invalid
+        return invalid
+    end if
+    videoCell = cell.findNode("VideoRowCell")
+    if videoCell = invalid
+        return invalid
+    end if
+    thumbnail = videoCell.findNode("thumbnail")
+    if thumbnail = invalid
+        return invalid
+    end if
+    rect = thumbnail.sceneBoundingRect()
+    if not IsValidRect(rect)
+        return invalid
+    end if
+    return rect
+end function
+
+function ResolvePreviewRect() as dynamic
+    rect = GetCellThumbnailRect(m.previewCell)
+    if IsValidRect(rect)
+        m.previewRect = rect
+        return rect
+    end if
+    if IsValidRect(m.previewRect)
+        return m.previewRect
+    end if
+    if m.global.hasField("previewFocus")
+        focus = m.global.previewFocus
+        if IsAssociativeArray(focus) and ValidBool(focus.focused)
+            focusContent = focus.content
+            if focusContent = invalid and focus.cell <> invalid
+                focusContent = focus.cell.itemContent
+            end if
+            if focusContent <> invalid and ValidString(focusContent.videoId) = ValidString(m.previewVideoId)
+                if focus.cell <> invalid
+                    m.previewCell = focus.cell
+                end if
+                if IsValidRect(focus.rect)
+                    m.previewRect = focus.rect
+                    return focus.rect
+                end if
+            end if
+        end if
+    end if
+    return ComputeFocusedThumbnailRect()
+end function
+
+function ComputeFocusedThumbnailRect() as object
+    width = 350
+    height = 196
+    itemSize = m.top.rowItemSize
+    if IsArray(itemSize) and itemSize.Count() > 0 and IsArray(itemSize[0]) and itemSize[0].Count() >= 2
+        if itemSize[0][0] > 0 and itemSize[0][1] > 0
+            width = itemSize[0][0]
+            height = itemSize[0][1]
+        end if
+    end if
+
+    listRect = m.top.sceneBoundingRect()
+    listX = 0
+    listY = 50
+    if IsAssociativeArray(listRect)
+        if listRect.x <> invalid
+            listX = listRect.x
+        end if
+        if listRect.y <> invalid
+            listY = listRect.y
+        end if
+    end if
+
+    xOffset = 90
+    focusX = m.top.focusXOffset
+    if IsArray(focusX) and focusX.Count() > 0 and IsNumber(focusX[0])
+        xOffset = focusX[0]
+    end if
+
+    yOffset = 48
+    labelOffset = m.top.rowLabelOffset
+    if IsArray(labelOffset) and labelOffset.Count() > 0 and IsArray(labelOffset[0]) and labelOffset[0].Count() >= 2
+        yOffset = labelOffset[0][1] + 28
+    end if
+
+    return {
+        x: listX + xOffset
+        y: listY + yOffset
+        width: width
+        height: height
+    }
+end function
+
+function GetFocusedRowItem() as object
+    content = m.top.content
+    index = m.top.rowItemFocused
+    if content = invalid or not IsArray(index) or index.Count() <> 2
+        return invalid
+    end if
+    rowIndex = index[0]
+    rowItemIndex = index[1]
+    if rowIndex < 0 or rowIndex >= content.getChildCount()
+        return invalid
+    end if
+    row = content.getChild(rowIndex)
+    if row = invalid or rowItemIndex < 0 or rowItemIndex >= row.getChildCount()
+        return invalid
+    end if
+    return row.getChild(rowItemIndex)
+end function
+
+function StartPreviewForContent(content as object, cell = invalid as dynamic, rect = invalid as dynamic) as void
+    if not CanShowPreview()
+        ClearVideoPreview()
+        return
+    end if
+    if content = invalid or ValidString(content.type) <> "video"
+        ClearVideoPreview()
+        return
+    end if
+    videoId = ValidString(content.videoId)
+    if StringUtils.IsNullOrEmpty(videoId)
+        ClearVideoPreview()
+        return
+    end if
+    if not VideoPreview.IsEligible(ValidInt(content.lengthSeconds), ValidBool(content.liveNow), ValidBool(content.isUpcoming))
+        ClearVideoPreview()
+        return
+    end if
+
+    ' Keep the current timer/video running when RowCell and rowItemFocused report the same card.
+    if ValidString(m.previewVideoId) = videoId
+        if cell <> invalid
+            m.previewCell = cell
+        end if
+        if IsValidRect(rect)
+            m.previewRect = rect
+        end if
+        return
+    end if
+
+    ClearVideoPreview()
+
+    m.previewVideoId = videoId
+    m.previewContent = content
+    m.previewCell = cell
+    if IsValidRect(rect)
+        m.previewRect = rect
+    else if m.global.hasField("previewFocus")
+        focus = m.global.previewFocus
+        if IsAssociativeArray(focus) and ValidBool(focus.focused)
+            focusContent = focus.content
+            if focusContent = invalid and focus.cell <> invalid
+                focusContent = focus.cell.itemContent
+            end if
+            if focusContent <> invalid and ValidString(focusContent.videoId) = videoId
+                if m.previewCell = invalid and focus.cell <> invalid
+                    m.previewCell = focus.cell
+                end if
+                if IsValidRect(focus.rect)
+                    m.previewRect = focus.rect
+                end if
+            end if
+        end if
+    end if
+
+    m.previewDwellTimer.duration = VideoPreview.DwellSeconds(ValidInt(m.preferences["playback.feed_preview_delay"]))
+    m.previewDwellTimer.control = "start"
+    LogInfo("Preview focus:", videoId)
+end function
+
+function OnRowCellUnfocused(cell as object) as void
+    if m.previewCell <> invalid and m.previewCell.isSameNode(cell)
+        ClearVideoPreview()
+    end if
+end function
+
+function OnPreviewDwell() as void
+    if m.previewContent = invalid or StringUtils.IsNullOrEmpty(ValidString(m.previewVideoId))
+        return
+    end if
+    if not CanShowPreview()
+        return
+    end if
+    if m.jobQueue = invalid or m.top.webServer = invalid
+        return
+    end if
+
+    content = m.previewContent
+    jobContent = CreateObject("roSGNode", "ContentNode")
+    jobContent.videoId = content.videoId
+    LogInfo("Preview dwell reached:", content.videoId)
+
+    callback = JobSystem.CreateCallback(OnPreviewContentJobDone)
+    m.previewJob = callback
+    JobSystem.QueueJob(m.jobQueue, Jobs.VideoContentJob, {
+        content: jobContent
+        invidious: m.top.invidious
+        innertube: m.top.innertube
+        preferences: m.top.preferences
+        loungeService: m.top.loungeService
+        playletServerPort: m.top.webServer.port
+        profilesService: m.top.profilesService
+        lengthSeconds: ValidInt(content.lengthSeconds)
+        preview: true
+    }, callback)
+end function
+
+function OnPreviewContentJobDone(event as object) as void
+    callback = event.getRoSGNode()
+    JobSystem.UnobserveCallback(callback)
+
+    if m.previewJob = invalid or not m.previewJob.isSameNode(callback)
+        return
+    end if
+    m.previewJob = invalid
+
+    if callback.cancel or StringUtils.IsNullOrEmpty(ValidString(m.previewVideoId))
+        return
+    end if
+    if not CanShowPreview()
+        return
+    end if
+    if not event.getInfo().success
+        LogWarn("Preview metadata job failed:", callback.error)
+        return
+    end if
+
+    data = callback.data
+    if not IsAssociativeArray(data)
+        return
+    end if
+
+    streams = []
+    if IsArray(data.streams) and data.streams.Count() > 0
+        streams = data.streams
+    else if not StringUtils.IsNullOrEmpty(ValidString(data.url))
+        streams = [{
+            url: ValidString(data.url)
+            streamFormat: ValidString(data.streamFormat)
+        }]
+    end if
+    if streams.Count() = 0
+        LogInfo("Preview has no playable url")
+        return
+    end if
+
+    m.previewStreams = streams
+    m.previewStreamIndex = -1
+    m.previewStartSeconds = ValidInt(data.startSeconds)
+    m.previewVideoLoadId = ValidString(data.videoLoadId)
+    m.previewMetadata = data.metadata
+
+    TryPlayNextPreviewStream()
+end function
+
+function TryPlayNextPreviewStream() as void
+    StopPreviewVideoNode()
+
+    if not IsArray(m.previewStreams) or m.previewStreamIndex + 1 >= m.previewStreams.Count()
+        ClearVideoPreview()
+        return
+    end if
+    if not CanShowPreview()
+        ClearVideoPreview()
+        return
+    end if
+
+    rect = ResolvePreviewRect()
+    if not IsValidRect(rect)
+        LogWarn("Preview skipped (no thumbnail rect):", m.previewVideoId)
+        ClearVideoPreview()
+        return
+    end if
+
+    m.previewStreamIndex += 1
+    stream = m.previewStreams[m.previewStreamIndex]
+    url = ValidString(stream.url)
+    if StringUtils.IsNullOrEmpty(url)
+        TryPlayNextPreviewStream()
+        return
+    end if
+
+    PlayVideoPreview(url, ValidString(stream.streamFormat), m.previewStartSeconds, rect)
+end function
+
+function PlayVideoPreview(url as string, streamFormat as string, startSeconds as integer, rect as object) as void
+    container = m.videoQueue.videoContainer
+    if container = invalid
+        return
+    end if
+
+    content = CreateObject("roSGNode", "ContentNode")
+    content.ForwardQueryStringParams = false
+    if not StringUtils.IsNullOrEmpty(m.previewVideoLoadId) and IsAssociativeArray(m.previewMetadata)
+        content.addFields({
+            videoLoadId: m.previewVideoLoadId
+            metadata: m.previewMetadata
+        })
+    end if
+    content.url = url
+    if not StringUtils.IsNullOrEmpty(streamFormat)
+        content.streamformat = streamFormat
+    end if
+    if startSeconds > 0
+        content.playStart = startSeconds
+    end if
+
+    LogInfo("Preview playing:", url, "at", startSeconds, "s", "rect:", rect.x, rect.y, rect.width, rect.height)
+
+    video = container.createChild("Video")
+    video.id = "VideoFeedPreview"
+    video.enableUI = false
+    video.mute = true
+    video.visible = true
+    video.opacity = 0
+    video.width = rect.width
+    video.height = rect.height
+    video.translation = [rect.x, rect.y]
+    if video.hasField("asyncStopSemantics")
+        video.asyncStopSemantics = true
+    end if
+    httpAgent = video.getHttpAgent()
+    if httpAgent <> invalid
+        httpAgent.AddHeader("User-Agent", VIDEO_PLAYER_USER_AGENT)
+    end if
+    video.observeFieldScoped("state", FuncName(OnPreviewVideoState))
+    video.content = content
+    m.previewVideo = video
+
+    ' Until it plays, this is the watchdog that releases the video player.
+    m.previewStopTimer.duration = VideoPreview.START_TIMEOUT_SECONDS
+    m.previewStopTimer.control = "start"
+
+    video.control = "play"
+end function
+
+function OnPreviewVideoState() as void
+    video = m.previewVideo
+    if video = invalid
+        return
+    end if
+    LogInfo("Preview state:", video.state)
+
+    if video.state = "playing"
+        if video.opacity < 1
+            video.opacity = 1
+            ' Some older players reset mute when playback starts.
+            video.mute = true
+            m.previewStopTimer.duration = VideoPreview.ClipSeconds(ValidInt(m.preferences["playback.feed_preview_duration"]))
+            m.previewStopTimer.control = "start"
+        end if
+    else if video.state = "error"
+        LogWarn("Preview error:", video.errorCode, video.errorMsg)
+        TryPlayNextPreviewStream()
+    else if video.state = "finished"
+        ClearVideoPreview()
+    end if
+end function
+
+function OnPreviewStop() as void
+    ClearVideoPreview()
+end function
+
+function OnPreviewPlayerChange() as void
+    if m.videoQueue <> invalid and m.videoQueue.player <> invalid
+        ClearVideoPreview()
+    end if
+end function
+
+function StopPreviewVideoNode() as void
+    if m.previewStopTimer <> invalid
+        m.previewStopTimer.control = "stop"
+    end if
+
+    video = m.previewVideo
+    m.previewVideo = invalid
+    if video <> invalid
+        video.unobserveFieldScoped("state")
+        video.control = "stop"
+        parent = video.getParent()
+        if parent <> invalid
+            parent.removeChild(video)
+        end if
+    end if
+end function
+
+function ClearVideoPreview() as void
+    if m.previewDwellTimer <> invalid
+        m.previewDwellTimer.control = "stop"
+    end if
+
+    if m.previewJob <> invalid
+        m.previewJob.cancel = true
+        JobSystem.UnobserveCallback(m.previewJob)
+        m.previewJob = invalid
+    end if
+
+    StopPreviewVideoNode()
+
+    m.previewVideoId = invalid
+    m.previewCell = invalid
+    m.previewContent = invalid
+    m.previewRect = invalid
+    m.previewStreams = invalid
+    m.previewStreamIndex = -1
+    m.previewMetadata = invalid
+    m.previewVideoLoadId = invalid
+    m.previewStartSeconds = 0
 end function
 
 '-------------------------------------------------------------------------------
