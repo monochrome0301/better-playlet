@@ -24,20 +24,24 @@
         <Label id="statusLabel" translation="[95,664]" width="1090" height="30"
             font="font:SmallestSystemFont" color="0xBBBBBBFF" wrap="false" visible="false" />
         <Timer id="selectTimer" duration="0.01" repeat="false" />
-        <!-- Feed entrance: the scrim fades on a medium curve while the header and grid glide up on a longer one,
-             so the motion reads as depth instead of a snap. Ranges are set from the current values in code, so
-             a reopen mid-animation continues smoothly. -->
-        <Animation id="fadeAnim" duration="0.45" easeFunction="outCubic">
+        <Timer id="entranceTimer" duration="0.04" repeat="false" />
+        <!-- Feed entrance: the scrim fades and the header glides right away, while the grid (six large
+             thumbnails) waits one short beat for its cells to bind and then glides up from the bottom with
+             translation only. The grid is never faded: alpha blending a full MarkupGrid of bitmaps every
+             frame is what dropped frames. Ranges are set from the current values in code, so a restart
+             continues from where it is instead of jumping back. -->
+        <Animation id="fadeAnim" duration="0.20" easeFunction="outCubic">
             <FloatFieldInterpolator id="showScrimOpacity" key="[0.0, 1.0]" keyValue="[0.0, 0.92]" fieldToInterp="scrim.opacity" />
         </Animation>
-        <Animation id="showAnim" duration="0.65" easeFunction="outCubic">
-            <Vector2DFieldInterpolator id="showTitleSlide" key="[0.0, 1.0]" keyValue="[[95.0, -4.0], [95.0, 30.0]]" fieldToInterp="titleLabel.translation" />
-            <Vector2DFieldInterpolator id="showStatusSlide" key="[0.0, 1.0]" keyValue="[[95.0, 632.0], [95.0, 664.0]]" fieldToInterp="statusLabel.translation" />
-            <FloatFieldInterpolator id="showGridOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="grid.opacity" />
-            <Vector2DFieldInterpolator id="showGridSlide" key="[0.0, 1.0]" keyValue="[[95.0, 140.0], [95.0, 78.0]]" fieldToInterp="grid.translation" />
+        <Animation id="headerAnim" duration="0.30" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="showTitleSlide" key="[0.0, 1.0]" keyValue="[[95.0, 16.0], [95.0, 30.0]]" fieldToInterp="titleLabel.translation" />
+            <Vector2DFieldInterpolator id="showStatusSlide" key="[0.0, 1.0]" keyValue="[[95.0, 650.0], [95.0, 664.0]]" fieldToInterp="statusLabel.translation" />
+        </Animation>
+        <Animation id="gridAnim" duration="0.40" easeFunction="outCubic">
+            <Vector2DFieldInterpolator id="showGridSlide" key="[0.0, 1.0]" keyValue="[[95.0, 740.0], [95.0, 78.0]]" fieldToInterp="grid.translation" />
         </Animation>
         <!-- Tiles fade in when a load-more page lands after the feed is already up, so the grid never pops. -->
-        <Animation id="rowsAnim" duration="0.35" easeFunction="outCubic">
+        <Animation id="rowsAnim" duration="0.25" easeFunction="outCubic">
             <FloatFieldInterpolator id="rowsGridOpacity" key="[0.0, 1.0]" keyValue="[0.0, 1.0]" fieldToInterp="grid.opacity" />
         </Animation>
     </children>

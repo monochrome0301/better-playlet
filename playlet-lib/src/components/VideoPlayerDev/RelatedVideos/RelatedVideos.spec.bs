@@ -1,0 +1,65 @@
+' RelatedVideos @SGNode suite — the render-thread animation itself cannot be observed here, so the test
+' asserts which animations start, when the grid glide is deferred, and the key ranges (start = the current
+' field value, end = the target).
+
+namespace Tests
+
+    @SGNode("RelatedVideos")
+    @suite
+    class RelatedVideosTests extends Rooibos.BaseTestSuite
+
+        @describe("RelatedVideos — entrance animation")
+
+        @it("fades the scrim and glides the header right away, then glides the grid without fading it")
+        function _()
+            fade = m.top.findNode("fadeAnim")
+            header = m.top.findNode("headerAnim")
+            gridAnim = m.top.findNode("gridAnim")
+            rowsAnim = m.top.findNode("rowsAnim")
+            timer = m.top.findNode("entranceTimer")
+            scrim = m.top.findNode("scrim")
+            grid = m.top.findNode("grid")
+            title = m.top.findNode("titleLabel")
+            fade.control = "stop"
+            header.control = "stop"
+            gridAnim.control = "stop"
+            rowsAnim.control = "stop"
+            timer.control = "stop"
+            scrim.opacity = 0.45
+            title.translation = [95.0, 20.0]
+
+            m.top.visible = true
+            m.assertEqual(fade.control, "start")
+            m.assertEqual(header.control, "start")
+            m.assertEqual(timer.control, "start")
+            m.assertEqual(gridAnim.control, "stop", "the grid glide waits for the cells to bind")
+            m.assertInvalid(m.top.findNode("showGridOpacity"), "the grid is never alpha-faded")
+            scrimInterp = m.top.findNode("showScrimOpacity")
+            m.assertTrue(Abs(scrimInterp.keyValue[0] - 0.45) < 0.001)
+            m.assertEqual(scrimInterp.keyValue[1], 0.92)
+            titleInterp = m.top.findNode("showTitleSlide")
+            m.assertTrue(Abs(titleInterp.keyValue[0][1] - 20.0) < 0.001)
+            m.assertEqual(titleInterp.keyValue[1][1], 30.0)
+
+            m.top.callFunc("OnEntranceTimer")
+            m.assertEqual(gridAnim.control, "start")
+            gridInterp = m.top.findNode("showGridSlide")
+            m.assertEqual(gridInterp.keyValue[0][1], 740.0)
+            m.assertEqual(gridInterp.keyValue[1][1], 78.0)
+            m.assertEqual(grid.opacity, 1.0)
+
+            m.top.visible = false
+            m.assertEqual(timer.control, "stop")
+            m.assertEqual(fade.control, "stop")
+            m.assertEqual(header.control, "stop")
+            m.assertEqual(gridAnim.control, "stop")
+            m.assertEqual(rowsAnim.control, "stop")
+            m.assertEqual(scrim.opacity, 0.0)
+            m.assertEqual(grid.translation[1], 740.0)
+            m.assertEqual(grid.opacity, 1.0)
+            m.assertEqual(title.translation[1], 16.0)
+        end function
+
+    end class
+
+end namespace

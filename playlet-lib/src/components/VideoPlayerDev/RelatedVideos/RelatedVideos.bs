@@ -11,30 +11,45 @@ function Init()
     m.titleLabel = m.top.findNode("titleLabel")
     m.statusLabel = m.top.findNode("statusLabel")
     m.selectTimer = m.top.findNode("selectTimer")
+    m.entranceTimer = m.top.findNode("entranceTimer")
     m.fadeAnim = m.top.findNode("fadeAnim")
-    m.showAnim = m.top.findNode("showAnim")
+    m.headerAnim = m.top.findNode("headerAnim")
+    m.gridAnim = m.top.findNode("gridAnim")
     m.rowsAnim = m.top.findNode("rowsAnim")
     m.showScrimOpacity = m.top.findNode("showScrimOpacity")
     m.showTitleSlide = m.top.findNode("showTitleSlide")
     m.showStatusSlide = m.top.findNode("showStatusSlide")
-    m.showGridOpacity = m.top.findNode("showGridOpacity")
     m.showGridSlide = m.top.findNode("showGridSlide")
     m.rowsGridOpacity = m.top.findNode("rowsGridOpacity")
+    m.entranceDone = false
+    m.gridAnim.observeField("state", FuncName(OnGridAnimState))
     m.grid.observeField("itemSelected", FuncName(OnItemSelected))
     m.grid.observeField("upAtTop", FuncName(OnUpAtTop))
     m.grid.observeField("content", FuncName(OnGridContentSet))
     m.selectTimer.observeField("fire", FuncName(OnSelectTimer))
+    m.entranceTimer.observeField("fire", FuncName(OnEntranceTimer))
     m.top.ObserveField("visible", FuncName(OnVisibilityChange))
     ResetShowState()
     OnStatusSet()
 end function
 
-' The feed is built before it is shown, so the entrance animation fades the grid in. A load-more page
+' The feed is built before it is shown, so the entrance animation moves the grid in. A load-more page
 ' replaces the content while the feed is already up: fade the tiles in instead of letting them pop.
+' Only once the grid entrance has finished: its content assignment and the visible flip are queued
+' together, the content callback runs first, and a rows fade started there would fight the entrance.
 function OnGridContentSet() as void
     content = m.grid.content
-    if m.top.visible and m.showAnim.state <> "running" and content <> invalid and content.getChildCount() > 0
+    if m.top.visible and m.entranceDone and content <> invalid and content.getChildCount() > 0
         PlayRowsAnim()
+    end if
+end function
+
+' The grid glides with translation only (no alpha on the heavy MarkupGrid), so it is cheap enough to run
+' on the render thread at full frame rate. It reports "stopped" when its duration ends; only then may a
+' later content change replace it with the rows fade.
+function OnGridAnimState() as void
+    if m.gridAnim.state = "stopped" and m.top.visible and Abs(m.grid.translation[1] - 78.0) < 0.5
+        m.entranceDone = true
     end if
 end function
 
@@ -45,8 +60,10 @@ function OnVisibilityChange() as void
         PlayShowAnim()
     else
         CancelPendingSelection()
+        m.entranceTimer.control = "stop"
         AnimationUtils.Stop(m.fadeAnim)
-        AnimationUtils.Stop(m.showAnim)
+        AnimationUtils.Stop(m.headerAnim)
+        AnimationUtils.Stop(m.gridAnim)
         AnimationUtils.Stop(m.rowsAnim)
         ResetShowState()
     end if
@@ -59,21 +76,40 @@ function PlayRowsAnim() as void
 end function
 
 function PlayShowAnim() as void
+    ' one writer per field: a rows fade still running would fight the grid entrance/opacity.
+    AnimationUtils.Stop(m.rowsAnim)
+    AnimationUtils.Stop(m.gridAnim)
+    m.grid.opacity = 1.0
+    m.entranceDone = false
     AnimationUtils.SetFloat(m.showScrimOpacity, m.scrim.opacity, 0.92)
     AnimationUtils.SetVector2D(m.showTitleSlide, m.titleLabel.translation, [95.0, 30.0])
     AnimationUtils.SetVector2D(m.showStatusSlide, m.statusLabel.translation, [95.0, 664.0])
-    AnimationUtils.SetFloat(m.showGridOpacity, m.grid.opacity, 1.0)
-    AnimationUtils.SetVector2D(m.showGridSlide, m.grid.translation, [95.0, 78.0])
     AnimationUtils.Start(m.fadeAnim)
-    AnimationUtils.Start(m.showAnim)
+    AnimationUtils.Start(m.headerAnim)
+    ' The grid holds six large thumbnails: give the first render pass time to bind its cells before the
+    ' slide starts, so node creation does not land inside the animation and drop frames.
+    m.entranceTimer.control = "stop"
+    m.entranceTimer.control = "start"
+end function
+
+' Runs one short beat after the feed becomes visible: the grid cells exist by now, so the glide from the
+' bottom edge starts clean instead of skipping ahead mid-curve.
+function OnEntranceTimer() as void
+    if not m.top.visible
+        return
+    end if
+    AnimationUtils.SetVector2D(m.showGridSlide, m.grid.translation, [95.0, 78.0])
+    m.entranceDone = false
+    AnimationUtils.Start(m.gridAnim)
 end function
 
 function ResetShowState() as void
+    m.entranceDone = false
     m.scrim.opacity = 0.0
-    m.titleLabel.translation = [95.0, -4.0]
-    m.statusLabel.translation = [95.0, 632.0]
-    m.grid.opacity = 0.0
-    m.grid.translation = [95.0, 140.0]
+    m.titleLabel.translation = [95.0, 16.0]
+    m.statusLabel.translation = [95.0, 650.0]
+    m.grid.opacity = 1.0
+    m.grid.translation = [95.0, 740.0]
 end function
 
 ' The grid owns navigation and selection; the overlay only reports the pick, the load-more tile, and Back.
