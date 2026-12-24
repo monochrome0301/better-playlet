@@ -1,0 +1,11 @@
+{
+  inputHash: 'a9dd15550fd6573173211f3fe95713ec',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/livechat.png',
+      outputHash: 'b9ab6160ee174771f786925f7f783881',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

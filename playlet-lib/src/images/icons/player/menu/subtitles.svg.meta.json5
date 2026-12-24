@@ -1,0 +1,11 @@
+{
+  inputHash: '2da755b5fb39f13188aa0fa24c4c3604',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/subtitles.png',
+      outputHash: '1242cc7abc3d4171a793241cf7e0b749',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

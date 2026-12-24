@@ -1,0 +1,11 @@
+{
+  inputHash: '741cb050b07cfc97fc88b44747e38eea',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/unsubscribe.png',
+      outputHash: 'e9c37142774ea453d2614cb708f2d280',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

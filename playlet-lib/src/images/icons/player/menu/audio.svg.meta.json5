@@ -1,0 +1,11 @@
+{
+  inputHash: '8d5a8dd6945b2a9e935fbbc423ea4c90',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/audio.png',
+      outputHash: 'f421420a68b488b0629706ef1649eb4d',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

@@ -7,6 +7,7 @@ const PLAYER_MENU_AVATAR_WINDOW = 7
 const PLAYER_MENU_AVATAR_SIZE = 64
 const PLAYER_MENU_AVATAR_GAP = 4
 const PLAYER_MENU_RAIL_WIDTH = 480
+const MENU_ICON_BASE = "pkg:/images/icons/player/menu/"
 
 function Init()
     m.top.focusable = true
@@ -165,25 +166,13 @@ function OnRowsSet() as void
         end for
     end if
 
-    checkedState = []
-    for each row in validRows
-        checkedState.Push(ValidBool(row.selected))
-    end for
-
-    ' Update existing row titles in-place when the item count is unchanged so a focused CheckList
+    ' Update existing rows in place when the item count is unchanged so a focused list
     ' (e.g. Subscribe -> Unsubscribe while the channel menu is open) never swaps its content or drops focus.
     existing = m.list.content
     if existing <> invalid and existing.getChildCount() = validRows.Count()
         for i = 0 to validRows.Count() - 1
-            row = validRows[i]
-            item = existing.getChild(i)
-            title = ValidString(row.title)
-            if item.title <> title
-                item.title = title
-            end if
-            item.hideicon = not row.DoesExist("selected")
+            SetRowFields(existing.getChild(i), validRows[i])
         end for
-        m.list.checkedState = checkedState
         if m.top.focus = true and not m.list.hasFocus()
             NodeSetFocus(m.list, true)
         end if
@@ -193,17 +182,62 @@ function OnRowsSet() as void
     content = CreateObject("roSGNode", "ContentNode")
     for each row in validRows
         item = content.createChild("ContentNode")
-        item.title = ValidString(row.title)
-        item.hideicon = not row.DoesExist("selected")
+        item.addFields({
+            title: ""
+            detail: ""
+            iconUri: ""
+            checked: false
+            chevron: false
+        })
+        SetRowFields(item, row)
     end for
     m.list.content = content
-    m.list.checkedState = checkedState
     if content.getChildCount() > 0
         m.list.jumpToItem = 0
     end if
     if m.top.focus = true
         NodeSetFocus(m.list, true)
     end if
+end function
+
+' Projects one coordinator row onto the MarkupList's content child. `label`/`detail` split a setting's
+' name from its current value; option rows (with a `selected` flag) get a check when active, navigation
+' rows get a chevron.
+function SetRowFields(item as object, row as object) as void
+    title = ValidString(row.title)
+    if row.DoesExist("label")
+        title = ValidString(row.label)
+    end if
+    detail = ""
+    if row.DoesExist("detail")
+        detail = ValidString(row.detail)
+    end if
+    iconUri = ""
+    if row.DoesExist("icon")
+        iconUri = MenuIconUri(ValidString(row.icon))
+    end if
+    isOption = row.DoesExist("selected")
+    checked = false
+    if isOption
+        checked = ValidBool(row.selected)
+    end if
+    item.title = title
+    item.detail = detail
+    item.iconUri = iconUri
+    item.checked = checked
+    item.chevron = not isOption and RowChevrons(ValidString(row.value))
+end function
+
+function MenuIconUri(icon as string) as string
+    if icon = ""
+        return ""
+    end if
+    return MENU_ICON_BASE + icon + ".png"
+end function
+
+' Toggles and subscription actions happen in place; every other row opens a level or an overlay.
+function RowChevrons(value as string) as boolean
+    return value <> "loop" and value <> "subscribe" and value <> "unsubscribe" and value <> "pending"
 end function
 
 function OnFocusIndexSet() as void

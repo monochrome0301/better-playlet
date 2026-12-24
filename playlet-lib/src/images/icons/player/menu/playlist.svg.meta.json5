@@ -1,0 +1,11 @@
+{
+  inputHash: '204f9f969b8ffefeb9ffbfd2be04dfb0',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/playlist.png',
+      outputHash: '28d117eb780053dd6171be1e45a73f86',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

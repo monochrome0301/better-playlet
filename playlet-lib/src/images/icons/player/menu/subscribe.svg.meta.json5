@@ -1,0 +1,11 @@
+{
+  inputHash: 'b122a2f82de26753cd7053de787de75a',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/subscribe.png',
+      outputHash: 'e69a1d3b091100063d61bf5418c15d54',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

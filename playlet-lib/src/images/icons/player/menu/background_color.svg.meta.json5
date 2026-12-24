@@ -1,0 +1,11 @@
+{
+  inputHash: '611ce49ada72fb48ffd913a0a91fe8ee',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/background_color.png',
+      outputHash: 'f4bbbef6de5e227664ccc3d9abbaab81',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

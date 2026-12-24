@@ -1,0 +1,11 @@
+{
+  inputHash: '3ef1efbeaea5b4c263c9e9864dbdb5b3',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/chapters.png',
+      outputHash: '0e9df4bb81660b1adbf64a699056c917',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

@@ -1,0 +1,128 @@
+import "pkg:/source/utils/Types.bs"
+
+' One row of the player settings menu: icon, name, current value, and a check (active option) or a
+' chevron (opens a level or an overlay). Pure projection of its itemContent node; the MarkupList draws
+' the light focus highlight behind the row, so Repaint flips the text and icons to dark while focused.
+
+const REST_TITLE_COLOR = &hEBEBEBFF
+const REST_DETAIL_COLOR = &hAAAAAAFF
+const REST_ICON_COLOR = &hDDDDDDFF
+const FOCUS_TITLE_COLOR = &h1A1A1AFF
+const FOCUS_DETAIL_COLOR = &h3C3C3CFF
+const FOCUS_ICON_COLOR = &h1A1A1AFF
+
+function Init()
+    FindNodes()
+end function
+
+function FindNodes() as void
+    m.icon = m.top.findNode("icon")
+    m.titleLabel = m.top.findNode("titleLabel")
+    m.detailLabel = m.top.findNode("detailLabel")
+    m.checkIcon = m.top.findNode("checkIcon")
+    m.chevronIcon = m.top.findNode("chevronIcon")
+end function
+
+function OnContentSet() as void
+    if m.titleLabel = invalid
+        FindNodes()
+    end if
+    UnobserveContent(m.contentNode)
+    content = m.top.itemContent
+    m.contentNode = content
+    if content = invalid
+        return
+    end if
+    for each field in ["title", "detail", "iconUri", "checked", "chevron"]
+        if content.hasField(field)
+            content.observeField(field, FuncName(ApplyContent))
+        end if
+    end for
+    ApplyContent()
+end function
+
+' Drops the observers left on the previous content node when the list recycles this row.
+function UnobserveContent(content as dynamic) as void
+    if content = invalid
+        return
+    end if
+    for each field in ["title", "detail", "iconUri", "checked", "chevron"]
+        if content.hasField(field)
+            content.unobserveField(field)
+        end if
+    end for
+end function
+
+function ApplyContent() as void
+    if m.titleLabel = invalid
+        FindNodes()
+    end if
+    content = m.top.itemContent
+    if content = invalid or m.titleLabel = invalid
+        return
+    end if
+
+    title = ""
+    if content.hasField("title")
+        title = ValidString(content.title)
+    end if
+    detail = ""
+    if content.hasField("detail")
+        detail = ValidString(content.detail)
+    end if
+    iconUri = ""
+    if content.hasField("iconUri")
+        iconUri = ValidString(content.iconUri)
+    end if
+    checked = false
+    if content.hasField("checked")
+        checked = ValidBool(content.checked)
+    end if
+    chevron = false
+    if content.hasField("chevron")
+        chevron = ValidBool(content.chevron)
+    end if
+
+    hasIcon = iconUri <> ""
+    m.icon.visible = hasIcon
+    m.icon.uri = iconUri
+    hasDetail = detail <> ""
+    titleX = 16
+    if hasIcon
+        titleX = 54
+    end if
+    m.titleLabel.translation = [titleX, 6]
+    if hasDetail
+        m.titleLabel.width = 312 - titleX
+    else
+        m.titleLabel.width = 490 - titleX
+    end if
+    m.titleLabel.text = title
+    m.detailLabel.visible = hasDetail
+    m.detailLabel.text = detail
+    m.checkIcon.visible = checked
+    m.chevronIcon.visible = chevron and not checked
+    Repaint()
+end function
+
+function Repaint() as void
+    if m.titleLabel = invalid
+        FindNodes()
+    end if
+    if m.titleLabel = invalid
+        return
+    end if
+    titleColor = REST_TITLE_COLOR
+    detailColor = REST_DETAIL_COLOR
+    iconColor = REST_ICON_COLOR
+    if m.top.itemHasFocus
+        titleColor = FOCUS_TITLE_COLOR
+        detailColor = FOCUS_DETAIL_COLOR
+        iconColor = FOCUS_ICON_COLOR
+    end if
+    m.titleLabel.color = titleColor
+    m.detailLabel.color = detailColor
+    m.icon.blendColor = iconColor
+    m.checkIcon.blendColor = iconColor
+    m.chevronIcon.blendColor = iconColor
+end function

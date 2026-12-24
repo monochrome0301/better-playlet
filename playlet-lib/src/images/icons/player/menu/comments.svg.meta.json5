@@ -1,0 +1,11 @@
+{
+  inputHash: '34ab4122834525bc6ee8c9e29ac409ca',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/comments.png',
+      outputHash: '5cfb24059bba358420239e596c369244',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

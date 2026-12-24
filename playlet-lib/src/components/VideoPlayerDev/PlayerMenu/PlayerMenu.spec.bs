@@ -95,9 +95,9 @@ namespace Tests
             m.assertEqual(m.top.channelStep, -1)
         end function
 
-        @describe("option checkboxes")
+        @describe("option rows")
 
-        @it("selectable rows show a checkbox, the active one checked")
+        @it("selectable rows mark the active one as checked")
         function _()
             m.top.rows = [
                 { title: "Auto", value: "auto", selected: true }
@@ -106,19 +106,29 @@ namespace Tests
             list = m.top.findNode("optionsList")
             m.assertEqual(list.content.getChildCount(), 2)
             m.assertEqual(list.content.getChild(0).title, "Auto")
-            m.assertFalse(list.content.getChild(0).hideicon)
-            m.assertFalse(list.content.getChild(1).hideicon)
-            m.assertEqual(list.checkedState[0], true)
-            m.assertEqual(list.checkedState[1], false)
+            m.assertTrue(list.content.getChild(0).checked)
+            m.assertFalse(list.content.getChild(1).checked)
+            m.assertFalse(list.content.getChild(0).chevron)
         end function
 
-        @it("plain rows keep no checkbox")
+        @it("plain rows keep no check and show a chevron")
         function _()
             m.top.rows = [{ title: "Video description", value: "description" }]
             list = m.top.findNode("optionsList")
             m.assertEqual(list.content.getChildCount(), 1)
-            m.assertTrue(list.content.getChild(0).hideicon)
-            m.assertEqual(list.checkedState[0], false)
+            m.assertFalse(list.content.getChild(0).checked)
+            m.assertTrue(list.content.getChild(0).chevron)
+        end function
+
+        @it("projects setting icons and current values")
+        function _()
+            m.top.rows = [{ title: "Quality: Auto", label: "Quality", detail: "Auto", icon: "quality", value: "quality" }]
+            list = m.top.findNode("optionsList")
+            item = list.content.getChild(0)
+            m.assertEqual(item.title, "Quality")
+            m.assertEqual(item.detail, "Auto")
+            m.assertEqual(item.iconUri, "pkg:/images/icons/player/menu/quality.png")
+            m.assertTrue(item.chevron)
         end function
 
         @it("refreshes the checked state when rows update in place")
@@ -133,8 +143,8 @@ namespace Tests
             ]
             list = m.top.findNode("optionsList")
             m.assertEqual(list.content.getChildCount(), 2)
-            m.assertEqual(list.checkedState[0], false)
-            m.assertEqual(list.checkedState[1], true)
+            m.assertFalse(list.content.getChild(0).checked)
+            m.assertTrue(list.content.getChild(1).checked)
         end function
 
     end class

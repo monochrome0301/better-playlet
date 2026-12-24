@@ -1,0 +1,11 @@
+{
+  inputHash: '801f8146dd9026f4615710bb9c211edd',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/text_color.png',
+      outputHash: 'a07ff106d9d09cb3b46b11fcc108666f',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

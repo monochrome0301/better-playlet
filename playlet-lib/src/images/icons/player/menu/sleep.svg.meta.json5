@@ -1,0 +1,11 @@
+{
+  inputHash: '83c97f225c625b977e61f52f64723c26',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/sleep.png',
+      outputHash: '1cd6419e93a70be5ff5dfa09a9cb857b',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

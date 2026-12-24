@@ -24,9 +24,19 @@ namespace PlayerOverlayLogic
         PlaylistPicker = "playlistPicker"
     end enum
 
-    ' selected drives the menu's native checkbox: an empty box, or a box with a tick when active.
+    ' selected marks the active row: the menu draws a check on it.
     function Option(title as string, value as string, selected as boolean) as object
         return { title: title, value: value, selected: selected }
+    end function
+
+    ' One navigation row of the player menu: the combined title existing callers read, plus the split
+    ' label/detail the menu row draws and the icon key it maps to an asset. `value` is the target level/action.
+    function MenuRow(icon as string, label as string, detail as string, value as string) as object
+        title = label
+        if detail <> ""
+            title = label + ": " + detail
+        end if
+        return { title: title, label: label, detail: detail, icon: icon, value: value }
     end function
 
     ' Auto, then every distinct height from the video's playable DASH formats, sharpest first.
@@ -226,9 +236,9 @@ namespace PlayerOverlayLogic
     ' The appearance rows appended to the subtitle level. Each opens its own choice list.
     function SubtitleStyleRows(textColor as string, backgroundColor as string, backgroundOpacity as string) as object
         return [
-            { title: Tr(Locale.PlaybackMenu.TextColor) + ": " + CaptionColorText(textColor), value: Level.SubtitleTextColor }
-            { title: Tr(Locale.PlaybackMenu.BackgroundColor) + ": " + CaptionColorText(backgroundColor), value: Level.SubtitleBackgroundColor }
-            { title: Tr(Locale.PlaybackMenu.BackgroundOpacity) + ": " + CaptionOpacityText(backgroundOpacity), value: Level.SubtitleBackgroundOpacity }
+            MenuRow("text_color", Tr(Locale.PlaybackMenu.TextColor), CaptionColorText(textColor), Level.SubtitleTextColor)
+            MenuRow("background_color", Tr(Locale.PlaybackMenu.BackgroundColor), CaptionColorText(backgroundColor), Level.SubtitleBackgroundColor)
+            MenuRow("background_opacity", Tr(Locale.PlaybackMenu.BackgroundOpacity), CaptionOpacityText(backgroundOpacity), Level.SubtitleBackgroundOpacity)
         ]
     end function
 
@@ -438,32 +448,32 @@ namespace PlayerOverlayLogic
     function MainRows(qualityLabel as string, showQuality as boolean, subtitleLabel as string, hasSubtitles as boolean, audioLabel as string, hasAudio as boolean, speedLabel as string, chaptersLabel as string, showChapters as boolean, loopLabel as string, showLoop as boolean, sleepLabel as string, showLiveChat = false as boolean, showPlaylist = false as boolean) as object
         rows = []
         if showQuality
-            rows.Push({ title: Tr(Locale.PlaybackMenu.Quality) + ": " + qualityLabel, value: Level.Quality })
+            rows.Push(MenuRow("quality", Tr(Locale.PlaybackMenu.Quality), qualityLabel, Level.Quality))
         end if
         if hasSubtitles
-            rows.Push({ title: Tr(Locale.PlaybackMenu.Subtitles) + ": " + subtitleLabel, value: Level.Subtitles })
+            rows.Push(MenuRow("subtitles", Tr(Locale.PlaybackMenu.Subtitles), subtitleLabel, Level.Subtitles))
         end if
         if hasAudio
-            rows.Push({ title: Tr(Locale.PlaybackMenu.Audio) + ": " + audioLabel, value: Level.Audio })
+            rows.Push(MenuRow("audio", Tr(Locale.PlaybackMenu.Audio), audioLabel, Level.Audio))
         end if
         if speedLabel <> ""
-            rows.Push({ title: Tr(Locale.PlaybackMenu.Speed) + ": " + speedLabel, value: Level.Speed })
+            rows.Push(MenuRow("speed", Tr(Locale.PlaybackMenu.Speed), speedLabel, Level.Speed))
         end if
         if showChapters
-            rows.Push({ title: Tr(Locale.PlaybackMenu.Chapters) + ": " + chaptersLabel, value: Level.Chapters })
+            rows.Push(MenuRow("chapters", Tr(Locale.PlaybackMenu.Chapters), chaptersLabel, Level.Chapters))
         end if
         if showLoop
-            rows.Push({ title: Tr(Locale.PlaybackMenu.Loop) + ": " + loopLabel, value: "loop" })
+            rows.Push(MenuRow("loop", Tr(Locale.PlaybackMenu.Loop), loopLabel, "loop"))
         end if
-        rows.Push({ title: Tr(Locale.PlaybackMenu.SleepTimer) + ": " + sleepLabel, value: Level.SleepTimer })
+        rows.Push(MenuRow("sleep", Tr(Locale.PlaybackMenu.SleepTimer), sleepLabel, Level.SleepTimer))
         if showPlaylist
-            rows.Push({ title: Tr(Locale.ContextMenu.SaveToPlaylist), value: Level.PlaylistPicker })
+            rows.Push(MenuRow("playlist", Tr(Locale.ContextMenu.SaveToPlaylist), "", Level.PlaylistPicker))
         end if
         if showLiveChat
-            rows.Push({ title: Tr(Locale.PlaybackMenu.LiveChat), value: "livechat" })
+            rows.Push(MenuRow("livechat", Tr(Locale.PlaybackMenu.LiveChat), "", "livechat"))
         end if
-        rows.Push({ title: Tr(Locale.PlaybackMenu.VideoDescription), value: "details" })
-        rows.Push({ title: Tr(Locale.PlaybackMenu.Comments), value: "comments" })
+        rows.Push(MenuRow("description", Tr(Locale.PlaybackMenu.VideoDescription), "", "details"))
+        rows.Push(MenuRow("comments", Tr(Locale.PlaybackMenu.Comments), "", "comments"))
         return rows
     end function
 
@@ -703,18 +713,18 @@ namespace PlayerOverlayLogic
         rows = []
         if canSubscribe
             if subscriptionState = "subscribed"
-                rows.Push({ title: Tr(Locale.Buttons.Unsubscribe), value: "unsubscribe" })
+                rows.Push({ title: Tr(Locale.Buttons.Unsubscribe), value: "unsubscribe", icon: "unsubscribe" })
             else if subscriptionState = "unsubscribed"
-                rows.Push({ title: Tr(Locale.Buttons.Subscribe), value: "subscribe" })
+                rows.Push({ title: Tr(Locale.Buttons.Subscribe), value: "subscribe", icon: "subscribe" })
             else if subscriptionState = "subscribing"
-                rows.Push({ title: Tr(Locale.PlaybackMenu.Subscribing), value: "pending" })
+                rows.Push({ title: Tr(Locale.PlaybackMenu.Subscribing), value: "pending", icon: "subscribe" })
             else if subscriptionState = "unsubscribing"
-                rows.Push({ title: Tr(Locale.PlaybackMenu.Unsubscribing), value: "pending" })
+                rows.Push({ title: Tr(Locale.PlaybackMenu.Unsubscribing), value: "pending", icon: "unsubscribe" })
             else
-                rows.Push({ title: Tr(Locale.PlaybackMenu.CheckingSubscription), value: "pending" })
+                rows.Push({ title: Tr(Locale.PlaybackMenu.CheckingSubscription), value: "pending", icon: "subscribe" })
             end if
         end if
-        rows.Push({ title: Tr(Locale.ContextMenu.OpenChannel), value: "channel" })
+        rows.Push({ title: Tr(Locale.ContextMenu.OpenChannel), value: "channel", icon: "open_channel" })
         return rows
     end function
 

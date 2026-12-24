@@ -1,0 +1,11 @@
+{
+  inputHash: '1aa38563245509a13f8df10c95679d4b',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/background_opacity.png',
+      outputHash: '96f7749f1cce4f489296c454e597a27f',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

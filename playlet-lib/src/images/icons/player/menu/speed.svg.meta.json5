@@ -1,0 +1,11 @@
+{
+  inputHash: '96298e1e3881f86a2d60bccb20231456',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/speed.png',
+      outputHash: 'b8664a04c021546ecb8a551493f03b3d',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

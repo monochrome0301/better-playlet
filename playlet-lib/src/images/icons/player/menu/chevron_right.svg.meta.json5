@@ -1,0 +1,11 @@
+{
+  inputHash: '8f461beebb76bf89cec8d67c5388205e',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/chevron_right.png',
+      outputHash: 'c59955a10f4d747540c015f24c1ba577',
+      width: 64,
+      height: 64,
+    },
+  ],
+}

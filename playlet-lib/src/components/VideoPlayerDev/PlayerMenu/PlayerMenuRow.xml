@@ -1,0 +1,20 @@
+<component name="PlayerMenuRow" extends="Group">
+    <!-- One row of the player's settings menu: icon, name, current value and a check (active option) or a
+         chevron (opens a level or overlay). Pure projection of itemContent; the MarkupList draws the light
+         focus highlight behind the row, so Repaint flips the text and icons to dark while focused. -->
+    <interface>
+        <field id="itemContent" type="node" onChange="OnContentSet" />
+        <field id="itemHasFocus" type="boolean" onChange="Repaint" />
+    </interface>
+    <children>
+        <Poster id="icon" translation="[14,13]" width="28" height="28" />
+        <Label id="titleLabel" translation="[54,6]" width="258" height="42" vertAlign="center"
+            font="font:SmallestSystemFont" color="0xEBEBEBFF" />
+        <Label id="detailLabel" translation="[318,6]" width="190" height="42" horizAlign="right" vertAlign="center"
+            font="font:SmallestSystemFont" color="0xAAAAAAFF" visible="false" />
+        <Poster id="checkIcon" translation="[520,16]" width="22" height="22"
+            uri="pkg:/images/icons/player/menu/check.png" visible="false" />
+        <Poster id="chevronIcon" translation="[520,16]" width="22" height="22"
+            uri="pkg:/images/icons/player/menu/chevron_right.png" visible="false" />
+    </children>
+</component>

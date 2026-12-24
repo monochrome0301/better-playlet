@@ -1,0 +1,11 @@
+{
+  inputHash: 'daca6115a7cbc5a6469a3c3c9fc71052',
+  outputs: [
+    {
+      outputFilePath: 'images/icons/player/menu/open_channel.png',
+      outputHash: 'd924075e4ca124147a184cbdced2d07a',
+      width: 64,
+      height: 64,
+    },
+  ],
+}
