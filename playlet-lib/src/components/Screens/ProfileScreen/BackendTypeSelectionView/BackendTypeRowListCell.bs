@@ -1,3 +1,9 @@
+import "pkg:/source/utils/ThemeUtils.bs"
+
+function Init() as void
+    ThemeUtils.ApplyThemeToTree(m.top, ThemeUtils.GlobalColors(m.global), true)
+end function
+
 function OnContentSet() as void
     content = m.top.itemContent
     if content = invalid

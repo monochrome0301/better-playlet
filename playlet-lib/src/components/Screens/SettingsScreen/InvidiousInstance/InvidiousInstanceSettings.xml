@@ -26,7 +26,7 @@
                 width="480"
                 height="50"
                 translation="[170,50]" />
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="editButton"
                 iconUri="pkg:/images/icons/edit.png"
                 height="50"
@@ -64,13 +64,13 @@
                 id="instances"
                 translation="[50,190]" />
 
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="testButton"
                 text="Test instance"
                 iconVisible="false"
                 padding="[30,30]"
                 translation="[300,510]" />
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="saveButton"
                 text="Save"
                 iconVisible="false"

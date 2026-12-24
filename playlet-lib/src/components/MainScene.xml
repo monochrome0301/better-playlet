@@ -3,6 +3,7 @@
         <!-- Logger should remain the first child, to make sure it is initialized first in the scene -->
         <Logger id="Logger" />
         <JobQueue id="JobQueue" />
+        <Rectangle id="Background" width="1280" height="720" color="#242424" />
         <AppController id="AppController"
             screensContainer="bind:./AppScreens"
             root="bind:./AppRoot"

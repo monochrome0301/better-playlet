@@ -1,0 +1,336 @@
+import "pkg:/source/utils/ColorUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+namespace ThemeUtils
+
+    const DEFAULT_THEME_ID = "default"
+
+    function AllThemes() as object
+        return [
+            {
+                id: "default"
+                displayText: "Playlet Dark"
+                isDark: true
+                colors: {
+                    background: "#242424FF"
+                    surface: "#242424FF"
+                    surfaceRaised: "#3C3C3CFF"
+                    text: "#DDDDDDFF"
+                    textSecondary: "#B4B4B4FF"
+                    textDisabled: "#606060FF"
+                    accent: "#FF1C30FF"
+                    ' bs:disable-next-line LINT3023
+                    accentContent: "#FFFFFFFF"
+                    ' bs:disable-next-line LINT3023
+                    focusBackground: "#FFFFFFFF"
+                    focusText: "#262626FF"
+                    buttonDisabledBackground: "#292929FF"
+                    error: "#CC0000FF"
+                    success: "#00D400FF"
+                    ' bs:disable-next-line LINT3023
+                    warning: "#FFFF00FF"
+                    info: "#008FD6FF"
+                }
+            }
+            {
+                id: "catppuccin-mocha"
+                displayText: "Catppuccin Mocha"
+                isDark: true
+                colors: {
+                    background: "#1E1E2EFF"
+                    surface: "#181825FF"
+                    surfaceRaised: "#313244FF"
+                    text: "#CDD6F4FF"
+                    textSecondary: "#A6ADC8FF"
+                    textDisabled: "#6C7086FF"
+                    accent: "#CBA6F7FF"
+                    ' bs:disable-next-line LINT3023
+                    accentContent: "#11111BFF"
+                    focusBackground: "#CBA6F7FF"
+                    ' bs:disable-next-line LINT3023
+                    focusText: "#11111BFF"
+                    buttonDisabledBackground: "#181825FF"
+                    error: "#F38BA8FF"
+                    success: "#A6E3A1FF"
+                    warning: "#F9E2AFFF"
+                    info: "#89DCEBFF"
+                }
+            }
+            {
+                id: "catppuccin-latte"
+                displayText: "Catppuccin Latte"
+                isDark: false
+                colors: {
+                    ' bs:disable-next-line LINT3023
+                    background: "#EFF1F5FF"
+                    surface: "#E6E9EFFF"
+                    surfaceRaised: "#CCD0DAFF"
+                    text: "#4C4F69FF"
+                    textSecondary: "#6C6F85FF"
+                    textDisabled: "#9CA0B0FF"
+                    accent: "#8839EFFF"
+                    ' bs:disable-next-line LINT3023
+                    accentContent: "#EFF1F5FF"
+                    focusBackground: "#8839EFFF"
+                    ' bs:disable-next-line LINT3023
+                    focusText: "#EFF1F5FF"
+                    buttonDisabledBackground: "#E6E9EFFF"
+                    error: "#D20F39FF"
+                    success: "#40A02BFF"
+                    warning: "#DF8E1DFF"
+                    info: "#04A5E5FF"
+                }
+            }
+            {
+                id: "dracula"
+                displayText: "Dracula"
+                isDark: true
+                colors: {
+                    background: "#282A36FF"
+                    surface: "#21222CFF"
+                    surfaceRaised: "#44475AFF"
+                    ' bs:disable-next-line LINT3023
+                    text: "#F8F8F2FF"
+                    textSecondary: "#B8B8CCFF"
+                    textDisabled: "#6272A4FF"
+                    accent: "#BD93F9FF"
+                    accentContent: "#282A36FF"
+                    focusBackground: "#BD93F9FF"
+                    focusText: "#282A36FF"
+                    buttonDisabledBackground: "#21222CFF"
+                    error: "#FF5555FF"
+                    success: "#50FA7BFF"
+                    warning: "#FFB86CFF"
+                    info: "#8BE9FDFF"
+                }
+            }
+            {
+                id: "rose-pine"
+                displayText: "Rosé Pine"
+                isDark: true
+                colors: {
+                    background: "#191724FF"
+                    surface: "#1F1D2EFF"
+                    surfaceRaised: "#26233AFF"
+                    text: "#E0DEF4FF"
+                    textSecondary: "#908CAAFF"
+                    textDisabled: "#6E6A86FF"
+                    accent: "#C4A7E7FF"
+                    accentContent: "#191724FF"
+                    focusBackground: "#C4A7E7FF"
+                    focusText: "#191724FF"
+                    buttonDisabledBackground: "#1F1D2EFF"
+                    error: "#EB6F92FF"
+                    success: "#31748FFF"
+                    warning: "#F6C177FF"
+                    info: "#9CCFD8FF"
+                }
+            }
+            {
+                id: "tokyo-night"
+                displayText: "Tokyo Night"
+                isDark: true
+                colors: {
+                    background: "#1A1B26FF"
+                    surface: "#16161EFF"
+                    surfaceRaised: "#292E42FF"
+                    text: "#C0CAF5FF"
+                    textSecondary: "#A9B1D6FF"
+                    textDisabled: "#565F89FF"
+                    accent: "#7AA2F7FF"
+                    accentContent: "#1A1B26FF"
+                    focusBackground: "#7AA2F7FF"
+                    focusText: "#1A1B26FF"
+                    buttonDisabledBackground: "#16161EFF"
+                    error: "#F7768EFF"
+                    success: "#9ECE6AFF"
+                    warning: "#E0AF68FF"
+                    info: "#7DCFFFFF"
+                }
+            }
+        ]
+    end function
+
+    function DefaultThemeId() as string
+        return DEFAULT_THEME_ID
+    end function
+
+    function GetTheme(themeId as string) as object
+        themeList = AllThemes()
+        for each theme in themeList
+            if theme.id = themeId
+                return theme
+            end if
+        end for
+        return themeList[0]
+    end function
+
+    function EnsureGlobalThemeFields(global as object) as void
+        if global = invalid
+            return
+        end if
+        if not global.hasField("themeColors")
+            global.addField("themeColors", "assocarray", true)
+        end if
+        if not global.hasField("themeId")
+            global.addField("themeId", "string", false)
+        end if
+    end function
+
+    function GlobalColors(global as object) as object
+        if global <> invalid and global.hasField("themeColors")
+            colors = global.themeColors
+            if IsAssociativeArray(colors)
+                return colors
+            end if
+        end if
+        return GetTheme(DefaultThemeId()).colors
+    end function
+
+    function ApplyThemeToGlobal(global as object, themeId as string) as object
+        theme = GetTheme(themeId)
+        EnsureGlobalThemeFields(global)
+        global.themeId = theme.id
+        global.themeColors = theme.colors
+        return theme.colors
+    end function
+
+    function ApplyToScene(scene as object, colors as object, root = invalid as object) as void
+        if scene = invalid or not IsAssociativeArray(colors)
+            return
+        end if
+        if root = invalid
+            root = scene
+        end if
+
+        background = root.findNode("Background")
+        if background <> invalid and background.hasField("color")
+            background.color = colors.background
+        end if
+
+        clock = root.findNode("Clock")
+        SetColorIfField(clock, "color", colors.textSecondary)
+
+        palette = scene.palette
+        if palette = invalid
+            palette = CreateObject("roSGNode", "RSGPalette")
+            scene.palette = palette
+        end if
+        palette.colors = {
+            DialogBackgroundColor: colors.surface
+            DialogFocusColor: colors.focusBackground
+            DialogFocusItemColor: colors.focusText
+            DialogSecondaryTextColor: colors.textSecondary
+            DialogSecondaryItemColor: colors.accent
+            DialogTextColor: colors.text
+        }
+    end function
+
+    function SetColorIfField(node as object, field as string, value as string) as void
+        if node <> invalid and node.hasField(field)
+            node[field] = value
+        end if
+    end function
+
+    function NormalizeColor(value as dynamic) as string
+        if IsString(value)
+            color = UCase(value)
+            if color.Left(2) = "0X"
+                color = "#" + color.Mid(2)
+            end if
+            if color.Left(1) <> "#"
+                color = "#" + color
+            end if
+            if color.Len() = 7
+                color = color + "FF"
+            end if
+            return color
+        end if
+        valueType = Type(value)
+        if valueType = "Integer" or valueType = "LongInteger"
+            return ColorUtils.IntToHex(value)
+        end if
+        return ""
+    end function
+
+    function ApplyThemeToTree(root as object, colors as object, mapWhiteText = true as boolean) as void
+        if root = invalid or not IsAssociativeArray(colors)
+            return
+        end if
+        ApplyThemeToNode(root, colors, mapWhiteText)
+    end function
+
+    function ApplyThemeToNode(node as object, colors as object, mapWhiteText as boolean) as void
+        if node = invalid
+            return
+        end if
+
+        subtype = node.subtype()
+        ' These components apply the theme themselves
+        if subtype = "ButtonEx" or subtype = "SearchKeyboard" or subtype = "DynamicCustomKeyboard"
+            return
+        end if
+
+        if node.isSubtype("Label") or node.isSubtype("MultiStyleLabel")
+            ApplyLabelTheme(node, colors, mapWhiteText)
+        end if
+
+        if node.isSubtype("Rectangle") or node.isSubtype("Poster")
+            ApplyShapeTheme(node, colors)
+        end if
+
+        if subtype = "Button"
+            SetColorIfField(node, "textColor", colors.text)
+            SetColorIfField(node, "focusedTextColor", colors.focusText)
+        end if
+
+        if subtype = "Checkbox" or node.isSubtype("LabelList") or node.isSubtype("RadioButtonList") or node.isSubtype("CheckList") or node.isSubtype("MarkupList") or node.isSubtype("MarkupGrid") or node.isSubtype("RowList")
+            SetColorIfField(node, "color", colors.text)
+            SetColorIfField(node, "focusedColor", colors.focusText)
+            SetColorIfField(node, "focusFootprintBlendColor", colors.focusBackground)
+            SetColorIfField(node, "focusBitmapBlendColor", colors.focusBackground)
+            if node.isSubtype("RowList")
+                SetColorIfField(node, "rowLabelColor", colors.text)
+            end if
+        end if
+
+        for i = 0 to node.getChildCount() - 1
+            ApplyThemeToNode(node.getChild(i), colors, mapWhiteText)
+        end for
+    end function
+
+    function ApplyLabelTheme(node as object, colors as object, mapWhiteText as boolean) as void
+        if not node.hasField("color")
+            return
+        end if
+
+        ' Labels drawn over thumbnails or avatars keep their own color
+        id = node.id
+        if id = "LetterLabel" or id = "durationLabel" or id = "videoCountLabel"
+            return
+        end if
+
+        current = NormalizeColor(node.color)
+        if current = "#4287F5FF"
+            node.color = colors.accent
+        else if current = "#B4B4B4FF" or current = "#BBBBBBFF" or current = "#AAAAAAFF" or current = "#B0B0B0FF" or current = "#9A9A9AFF" or current = "#8D8D8DFF" or current = "#CFCFCFFF" or current = "#888888FF" or current = "#D1D1D1FF"
+            node.color = colors.textSecondary
+        ' bs:disable-next-line LINT3023
+        else if current = "#DDDDDDFF" or current = "#FEFEFEFF" or current = "#EBEBEBFF" or (mapWhiteText and current = "#FFFFFFFF")
+            node.color = colors.text
+        end if
+    end function
+
+    function ApplyShapeTheme(node as object, colors as object) as void
+        if not node.hasField("color")
+            return
+        end if
+        current = NormalizeColor(node.color)
+        if current = "#242424FF"
+            node.color = colors.surface
+        else if current = "#B4B4B4FF"
+            node.color = colors.textSecondary
+        end if
+    end function
+
+end namespace

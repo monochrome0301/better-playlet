@@ -1,7 +1,16 @@
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 function Init()
     ' TODO:P2 make component disposable, and stop animation when component is disposed
+    colors = ThemeUtils.GlobalColors(m.global)
+    background = m.top.findNode("background")
+    interpolator = m.top.findNode("colorInterpolator")
+    ThemeUtils.SetColorIfField(background, "color", colors.surfaceRaised)
+    if interpolator <> invalid
+        interpolator.keyValue = [colors.surfaceRaised, colors.surface, colors.surfaceRaised]
+    end if
+
     m.top.observeField("visible", FuncName(OnVisibleChanged))
     OnVisibleChanged()
 end function

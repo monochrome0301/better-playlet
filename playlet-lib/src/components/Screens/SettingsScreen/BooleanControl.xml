@@ -6,7 +6,9 @@
         <function name="BindPreference" />
     </interface>
     <children>
-        <Checkbox id="Checkbox" wrapDividerHeight="0" wrapDividerBitmapUri="" />
+        <Checkbox id="Checkbox" wrapDividerHeight="0" wrapDividerBitmapUri=""
+            focusBitmapUri="pkg:/images/white-square.$$RES$$.9.png"
+            focusFootprintBitmapUri="pkg:/images/white-square.$$RES$$.9.png" />
         <Label id="Description"
             width="450"
             color="0xb4b4b4ff"

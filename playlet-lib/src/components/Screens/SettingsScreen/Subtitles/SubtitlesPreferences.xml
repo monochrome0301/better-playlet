@@ -34,7 +34,7 @@
                 translation="[40,90]"
                 focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png" />
 
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="closeButton"
                 iconVisible="false"
                 text="Close"

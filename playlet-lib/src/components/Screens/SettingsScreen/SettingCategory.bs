@@ -1,4 +1,5 @@
 import "pkg:/source/utils/MathUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 function Init()
@@ -11,8 +12,17 @@ function Init()
     m.backgroundFocused = m.top.findNode("BackgroundFocused")
 
     m.top.observeField("focusedChild", FuncName(OnFocusedChildChange))
+    ApplyTheme()
     Resize()
     OnFocusedChildChange()
+end function
+
+function ApplyTheme() as void
+    colors = ThemeUtils.GlobalColors(m.global)
+    m.top.textColor = colors.text
+    m.top.textColor2 = colors.textSecondary
+    m.top.focusedTextColor = colors.focusText
+    m.top.focusedTextColor2 = colors.focusText
 end function
 
 function Resize()

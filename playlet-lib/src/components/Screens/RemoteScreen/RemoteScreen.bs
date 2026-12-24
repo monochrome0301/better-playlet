@@ -9,6 +9,7 @@ import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/MathUtils.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 
 function Init()
     m.webAppButton = m.top.findNode("WebAppButton")
@@ -25,16 +26,17 @@ function Init()
     m.wifiInstructionWithDeviceNameLabel = m.top.findNode("WifiInstructionWithDeviceNameLabel")
     m.linkCodeLabel = m.top.findNode("LinkCodeLabel")
 
+    colors = ThemeUtils.GlobalColors(m.global)
     m.wifiInstructionWithDeviceNameLabel.drawingStyles = {
         "Bold": {
             "fontSize": 22
             "fontUri": "font:MediumSystemFontFile"
-            "color": "#DDDDDDFF"
+            "color": colors.text
         }
         "default": {
             "fontSize": 22
             "fontUri": "font:SystemFontFile"
-            "color": "#DDDDDDFF"
+            "color": colors.text
         }
     }
 end function

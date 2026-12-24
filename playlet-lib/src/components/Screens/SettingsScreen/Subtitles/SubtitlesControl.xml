@@ -6,10 +6,11 @@
         <function name="BindPreference" />
     </interface>
     <children>
-        <Button
+        <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
             id="button"
-            minWidth="300"
-            showFocusFootprint="true" />
+            textVisible="true"
+            iconVisible="false"
+            minWidth="300" />
         <Label id="DescriptionLabel"
             width="450"
             color="0xb4b4b4ff"

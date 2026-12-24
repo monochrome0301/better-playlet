@@ -1,4 +1,12 @@
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
+
+function Init() as void
+    colors = ThemeUtils.GlobalColors(m.global)
+    m.top.findNode("authorLabel").color = colors.text
+    m.top.findNode("subCountLabel").color = colors.textSecondary
+    m.top.findNode("handleLabel").color = colors.textSecondary
+end function
 
 function OnContentSet() as void
     content = m.top.itemContent

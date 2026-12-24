@@ -1,9 +1,13 @@
 import "pkg:/source/utils/MathUtils.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 function Init()
     m.backgroundNode = m.top.findNode("background")
+    if m.top.backgroundUri <> invalid and m.top.backgroundUri <> ""
+        m.backgroundNode.uri = m.top.backgroundUri
+    end if
     m.labelNode = m.top.findNode("label")
     m.iconNode = m.top.findNode("icon")
     m.anchorNode = m.top.findNode("anchor")
@@ -14,6 +18,23 @@ function Init()
     DoLayout()
     OnDisabledChange()
     m.top.observeField("focusedChild", FuncName(OnFocusedChild))
+    ApplyTheme()
+    ThemeUtils.EnsureGlobalThemeFields(m.global)
+    m.global.observeFieldScoped("themeColors", FuncName(ApplyTheme))
+end function
+
+function ApplyTheme() as void
+    colors = ThemeUtils.GlobalColors(m.global)
+    m.top.textColor = colors.text
+    m.top.focusedTextColor = colors.focusText
+    m.top.disabledTextColor = colors.textDisabled
+    m.top.iconColor = colors.text
+    m.top.focusedIconColor = colors.focusText
+    m.top.disabledIconColor = colors.textDisabled
+    m.top.backgroundColor = colors.surfaceRaised
+    m.top.focusedBackgroundColor = colors.focusBackground
+    m.top.disabledBackgroundColor = colors.buttonDisabledBackground
+    OnDisabledChange()
 end function
 
 function DoLayout() as void

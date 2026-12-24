@@ -13,5 +13,6 @@
         <function name="ShowRootScreen" />
         <function name="GetRootScreen" />
         <function name="PopScreenToVideoPlayer" />
+        <function name="ResetScreensForTheme" />
     </interface>
 </component>

@@ -17,28 +17,23 @@
         </Label>
         <LayoutGroup layoutDirection="horiz">
             <!-- bs:disable-next-line LOCALE_MISSING_TRANSLATIONS -->
-            <Button text="-"
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png" text="-"
                 id="MinusButton"
-                iconUri=""
-                focusedIconUri=""
-                minWidth="64"
-                maxWidth="64"
-                showFocusFootprint="true" />
+                textVisible="true"
+                iconVisible="false"
+                minWidth="64" />
             <!-- bs:disable-next-line LOCALE_MISSING_TRANSLATIONS -->
-            <Button text="0"
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png" text="0"
                 id="NumberButton"
-                iconUri=""
-                focusedIconUri=""
-                minWidth="150"
-                showFocusFootprint="true" />
+                textVisible="true"
+                iconVisible="false"
+                minWidth="150" />
             <!-- bs:disable-next-line LOCALE_MISSING_TRANSLATIONS -->
-            <Button text="+"
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png" text="+"
                 id="PlusButton"
-                iconUri=""
-                focusedIconUri=""
-                minWidth="64"
-                maxWidth="64"
-                showFocusFootprint="true" />
+                textVisible="true"
+                iconVisible="false"
+                minWidth="64" />
         </LayoutGroup>
     </children>
 </component>

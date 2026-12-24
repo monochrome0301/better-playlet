@@ -1,10 +1,16 @@
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 function Init()
     m.titleLabel = m.top.FindNode("titleLabel")
     m.videoCountRect = m.top.FindNode("videoCountRect")
     m.videoCountLabel = m.top.FindNode("videoCountLabel")
+
+    colors = ThemeUtils.GlobalColors(m.global)
+    ThemeUtils.SetColorIfField(m.titleLabel, "color", colors.text)
+    m.top.FindNode("authorLabel").color = colors.textSecondary
+    m.top.FindNode("updatedLabel").color = colors.textSecondary
 end function
 
 function OnContentSet() as void

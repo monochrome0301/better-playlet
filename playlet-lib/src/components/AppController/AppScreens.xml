@@ -1,6 +1,7 @@
 <component name="AppScreens" extends="Group" includes="Focus">
     <interface>
         <field id="animateToPosition" type="float" onChange="OnAnimateToPosition" />
+        <function name="ResetFocusState" />
     </interface>
     <children>
         <Animation

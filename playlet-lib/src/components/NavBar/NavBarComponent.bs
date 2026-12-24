@@ -1,3 +1,31 @@
+import "pkg:/source/utils/ThemeUtils.bs"
+import "pkg:/source/utils/Types.bs"
+
+function Init() as void
+    m.titleLabel = m.top.findNode("TitleLabel")
+    m.titleLabelFocused = m.top.findNode("TitleLabelFocused")
+    m.iconPoster = m.top.findNode("IconPoster")
+
+    ThemeUtils.EnsureGlobalThemeFields(m.global)
+    m.global.observeFieldScoped("themeColors", FuncName(ApplyTheme))
+    ApplyTheme()
+end function
+
+function ApplyTheme() as void
+    if m.titleLabel = invalid
+        return
+    end if
+
+    colors = ThemeUtils.GlobalColors(m.global)
+    m.titleLabel.color = colors.textSecondary
+    m.titleLabelFocused.color = colors.accentContent
+    if m.top.itemHasFocus
+        m.iconPoster.blendColor = colors.accentContent
+    else
+        m.iconPoster.blendColor = colors.textSecondary
+    end if
+end function
+
 function OnContentSet() as void
     content = m.top.itemContent
     if content = invalid
@@ -18,12 +46,14 @@ function OnContentSet() as void
     end if
 
     OnListHasFocusChange()
+    ApplyTheme()
 end function
 
 function OnItemHasFocusChange() as void
     itemHasFocus = m.top.itemHasFocus
     m.top.titleLabelFocusedVisible = itemHasFocus
     m.top.titleLabelVisible = not itemHasFocus
+    ApplyTheme()
 end function
 
 function OnListHasFocusChange()

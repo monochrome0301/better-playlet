@@ -1,0 +1,11 @@
+<component name="ThemeItemContent" extends="ContentNode">
+    <interface>
+        <field id="themeId" type="string" />
+        <field id="displayText" type="string" />
+        <field id="isActive" type="boolean" />
+        <field id="backgroundPreview" type="color" />
+        <field id="surfacePreview" type="color" />
+        <field id="accentPreview" type="color" />
+        <field id="textPreview" type="color" />
+    </interface>
+</component>

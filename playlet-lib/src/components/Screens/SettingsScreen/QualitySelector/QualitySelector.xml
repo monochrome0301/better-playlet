@@ -19,6 +19,8 @@
             <CheckList
                 id="checkList"
                 vertFocusAnimationStyle="floatingFocus"
+                focusBitmapUri="pkg:/images/white-square.$$RES$$.9.png"
+                focusFootprintBitmapUri="pkg:/images/white-square.$$RES$$.9.png"
                 translation="[220,70]">
 
                 <ContentNode role="content">
@@ -38,13 +40,13 @@
                 </ContentNode>
             </CheckList>
 
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="saveButton"
                 iconVisible="false"
                 text="Save"
                 padding="[30,30]"
                 translation="[340,555]" />
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="closeButton"
                 iconVisible="false"
                 text="Close"

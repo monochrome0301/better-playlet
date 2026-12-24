@@ -1,6 +1,7 @@
 import "pkg:/source/utils/AssertUtils.bs"
 import "pkg:/source/utils/RegistryUtils.bs"
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 function Init()
@@ -19,6 +20,7 @@ function Init()
     LoadUserPreferencesFromRegistry()
     AddNodeFieldsObservers()
     SyncDeArrowGlobals()
+    SyncThemeGlobals()
 end function
 
 function LoadPreferencesFile()
@@ -58,6 +60,24 @@ function AddNodeFieldsObservers()
     for each key in ["dearrow.enabled", "dearrow.mode", "dearrow.casual_thresholds", "dearrow.replace_thumbnails", "dearrow.show_icon", "dearrow.show_original_thumb_when_casual"]
         m.top.observeField(key, FuncName(SyncDeArrowGlobals))
     end for
+
+    m.top.observeField("appearance.theme", FuncName(SyncThemeGlobals))
+end function
+
+function SyncThemeGlobals() as void
+    themeId = ValidString(m.top["appearance.theme"])
+    colors = ThemeUtils.ApplyThemeToGlobal(m.global, themeId)
+
+    scene = m.top.getScene()
+    if scene = invalid
+        return
+    end if
+    ThemeUtils.ApplyToScene(scene, colors)
+
+    appController = scene.findNode("AppController")
+    if appController <> invalid
+        appController@.ResetScreensForTheme()
+    end if
 end function
 
 function SyncDeArrowGlobals() as void

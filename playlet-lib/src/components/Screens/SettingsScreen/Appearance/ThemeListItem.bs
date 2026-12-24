@@ -1,0 +1,25 @@
+import "pkg:/source/utils/ThemeUtils.bs"
+
+function Init() as void
+    m.top.findNode("activeLabel").text = "Active"
+    ThemeUtils.ApplyThemeToTree(m.top, ThemeUtils.GlobalColors(m.global), true)
+end function
+
+function OnContentSet() as void
+    content = m.top.itemContent
+    if content = invalid
+        return
+    end if
+
+    m.top.name = content.displayText
+    m.top.active = content.isActive
+
+    colors = ThemeUtils.GlobalColors(m.global)
+    m.top.findNode("background").color = colors.surfaceRaised
+    m.top.findNode("nameLabel").color = colors.text
+    m.top.findNode("activeLabel").color = colors.accent
+    m.top.findNode("swatchBackground").color = content.backgroundPreview
+    m.top.findNode("swatchSurface").color = content.surfacePreview
+    m.top.findNode("swatchAccent").color = content.accentPreview
+    m.top.findNode("swatchText").color = content.textPreview
+end function

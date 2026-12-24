@@ -1,0 +1,52 @@
+<component name="FeedPreviewPreferences" extends="Group" includes="AutoBind,Focus">
+    <interface>
+        <field id="preferences" type="node" onChange="OnPreferencesSet" />
+        <field id="appController" type="node" bind="/AppController" />
+    </interface>
+    <children>
+        <Rectangle
+            width="1280"
+            height="720"
+            color="#000000"
+            opacity="0.5">
+        </Rectangle>
+        <Rectangle
+            id="panel"
+            width="720"
+            height="680"
+            translation="[280,20]"
+            color="#242424">
+            <Label
+                id="titleLabel"
+                width="720"
+                horizAlign="center"
+                translation="[0,24]">
+                <Font role="font" uri="font:SystemFontFile" size="24" />
+            </Label>
+
+            <LayoutGroup
+                id="controls"
+                translation="[90,84]"
+                itemSpacings="[12]">
+                <BooleanControl id="feedPreviewsControl" />
+                <NumberControl
+                    id="delayControl"
+                    min="1"
+                    max="10" />
+                <NumberControl
+                    id="durationControl"
+                    min="2"
+                    max="30" />
+            </LayoutGroup>
+
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
+                id="closeButton"
+                textVisible="true"
+                iconVisible="false"
+                text="Close"
+                padding="[30,30]"
+                anchor="[0.5,0.5]"
+                translation="[360,628]" />
+        </Rectangle>
+    </children>
+</component>

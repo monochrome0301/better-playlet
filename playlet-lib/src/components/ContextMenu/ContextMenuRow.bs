@@ -1,3 +1,5 @@
+import "pkg:/source/utils/ThemeUtils.bs"
+
 function OnContentSet() as void
     content = m.top.itemContent
     if content = invalid
@@ -8,22 +10,24 @@ function OnContentSet() as void
 end function
 
 function OnItemHasFocus()
+    colors = ThemeUtils.GlobalColors(m.global)
     hasFocus = m.top.itemHasFocus
     if hasFocus
         m.top.font = "font:SmallestBoldSystemFont"
-        m.top.color = "#262626ff"
+        m.top.color = colors.focusText
     else
         m.top.font = "font:SmallestSystemFont"
-        m.top.color = "#EBEBEBFF"
+        m.top.color = colors.text
     end if
 end function
 
 function OnFocusPercent()
+    colors = ThemeUtils.GlobalColors(m.global)
     if m.top.focusPercent > 0.5
         m.top.font = "font:SmallestBoldSystemFont"
-        m.top.color = "#262626FF"
+        m.top.color = colors.focusText
     else
         m.top.font = "font:SmallestSystemFont"
-        m.top.color = "#EBEBEBFF"
+        m.top.color = colors.text
     end if
 end function

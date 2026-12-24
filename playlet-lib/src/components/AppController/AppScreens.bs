@@ -9,6 +9,10 @@ function Init()
     m.top.observeField("focusedChild", FuncName(OnFocusedChildChange))
 end function
 
+function ResetFocusState() as void
+    m.lastFocusedChild = invalid
+end function
+
 function OnFocusChange() as void
     if not m.top.focus
         return

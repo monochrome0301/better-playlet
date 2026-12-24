@@ -1,9 +1,11 @@
 import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 
 function Init()
     m.normalFont = m.top.findNode("normalFont")
     m.boldFont = m.top.findNode("boldFont")
+    ThemeUtils.ApplyThemeToTree(m.top, ThemeUtils.GlobalColors(m.global), true)
 end function
 
 function OnContentSet() as void

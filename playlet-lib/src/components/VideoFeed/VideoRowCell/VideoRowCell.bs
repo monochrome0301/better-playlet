@@ -3,6 +3,7 @@ import "pkg:/components/Services/DeArrow/DeArrowService.bs"
 import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/MathUtils.bs"
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/TimeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
@@ -15,6 +16,14 @@ function Init()
     m.smallestBoldSystemFont = m.top.FindNode("smallestBoldSystemFont")
     m.progressRect = m.top.FindNode("progressRect")
     m.dearrowIcon = m.top.FindNode("dearrowIcon")
+    m.authorLabel = m.top.FindNode("authorLabel")
+    m.viewCountDateLabel = m.top.FindNode("viewCountDateLabel")
+
+    colors = ThemeUtils.GlobalColors(m.global)
+    ThemeUtils.SetColorIfField(m.titleLabel, "color", colors.text)
+    m.authorLabel.color = colors.textSecondary
+    m.viewCountDateLabel.color = colors.textSecondary
+    ThemeUtils.SetColorIfField(m.progressRect, "color", colors.accent)
 end function
 
 function OnContentSet() as void

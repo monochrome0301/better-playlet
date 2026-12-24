@@ -1,0 +1,48 @@
+<component name="ThemePreferences" extends="Group" includes="AutoBind,Focus">
+    <interface>
+        <field id="preferences" type="node" onChange="OnPreferencesSet" />
+        <field id="appController" type="node" bind="/AppController" />
+    </interface>
+    <children>
+        <Rectangle
+            width="1280"
+            height="720"
+            color="#000000"
+            opacity="0.5">
+        </Rectangle>
+        <Rectangle
+            id="panel"
+            width="720"
+            height="640"
+            translation="[280,40]"
+            color="#242424">
+            <Label
+                id="titleLabel"
+                width="720"
+                horizAlign="center"
+                translation="[0,24]">
+                <Font role="font" uri="font:SystemFontFile" size="24" />
+            </Label>
+
+            <MarkupGrid
+                id="themeList"
+                itemComponentName="ThemeListItem"
+                itemSize="[640,68]"
+                itemSpacing="[0,8]"
+                numColumns="1"
+                numRows="6"
+                vertFocusAnimationStyle="floatingFocus"
+                translation="[40,76]"
+                focusBitmapUri="pkg:/images/focus-glow-padding-30.$$RES$$.9.png" />
+
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
+                id="closeButton"
+                textVisible="true"
+                iconVisible="false"
+                text="Close"
+                padding="[30,30]"
+                anchor="[0.5,0.5]"
+                translation="[360,590]" />
+        </Rectangle>
+    </children>
+</component>

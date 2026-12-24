@@ -91,6 +91,8 @@
                     <CheckList
                         id="FeaturesList"
                         vertFocusAnimationStyle="floatingFocus"
+                        focusBitmapUri="pkg:/images/white.$$RES$$.9.png"
+                        focusFootprintBitmapUri="pkg:/images/white.$$RES$$.9.png"
                         font="dictionary:ItemFont"
                         focusedFont="dictionary:ItemFocusedFont"
                         itemSize="[210,42]">

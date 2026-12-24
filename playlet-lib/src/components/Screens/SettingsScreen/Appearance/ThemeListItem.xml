@@ -1,0 +1,49 @@
+<component name="ThemeListItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="OnContentSet" />
+        <field id="name" type="string" alias="nameLabel.text" />
+        <field id="active" type="boolean" alias="activeLabel.visible" />
+    </interface>
+    <children>
+        <Rectangle
+            id="background"
+            width="640"
+            height="68"
+            color="#242424" />
+        <Label
+            id="nameLabel"
+            font="font:SmallestBoldSystemFont"
+            width="300"
+            height="34"
+            vertAlign="center"
+            translation="[24, 4]" />
+        <Label
+            id="activeLabel"
+            font="font:SmallestSystemFont"
+            visible="false"
+            width="300"
+            height="26"
+            vertAlign="center"
+            translation="[24, 38]" />
+        <Rectangle
+            id="swatchBackground"
+            width="36"
+            height="36"
+            translation="[350, 16]" />
+        <Rectangle
+            id="swatchSurface"
+            width="36"
+            height="36"
+            translation="[394, 16]" />
+        <Rectangle
+            id="swatchAccent"
+            width="36"
+            height="36"
+            translation="[438, 16]" />
+        <Rectangle
+            id="swatchText"
+            width="36"
+            height="36"
+            translation="[482, 16]" />
+    </children>
+</component>

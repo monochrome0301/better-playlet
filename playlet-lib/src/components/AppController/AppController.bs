@@ -7,11 +7,21 @@ import "pkg:/source/utils/Locale.bs"
 import "pkg:/source/utils/Logging.bs"
 import "pkg:/source/utils/RemoteKeys.bs"
 import "pkg:/source/utils/StringUtils.bs"
+import "pkg:/source/utils/ThemeUtils.bs"
 import "pkg:/source/utils/Types.bs"
 
 function Init()
     m.screens = {}
     m.firstScreenCalled = false
+    m.currentScreenName = invalid
+    m.lastResetThemeId = invalid
+
+    ThemeUtils.EnsureGlobalThemeFields(m.global)
+    m.global.observeFieldScoped("themeColors", FuncName(OnThemeChange))
+end function
+
+function OnThemeChange() as void
+    ResetScreensForTheme()
 end function
 
 ' Close the top pushed screen (the channel over a fullscreen video) and give the remote back to the
@@ -45,7 +55,39 @@ end function
 
 function PushScreen(node as object)
     m.stack.appendChild(node)
+    ThemeUtils.ApplyThemeToTree(node, ThemeUtils.GlobalColors(m.global), true)
     FocusTopScreen(invalid)
+end function
+
+' Rebuilds the cached root screens after a theme change so they pick up the new colors.
+function ResetScreensForTheme() as void
+    if m.currentScreenName = invalid or m.screensContainer = invalid
+        return
+    end if
+    themeId = m.global.themeId
+    if themeId <> invalid and themeId = m.lastResetThemeId
+        return
+    end if
+    m.lastResetThemeId = themeId
+
+    screenCount = m.screens.Count()
+    if screenCount > 0
+        m.screensContainer.removeChildrenIndex(screenCount, 0)
+    end if
+    m.screens = {}
+    m.screensContainer@.ResetFocusState()
+    ShowRootScreen(m.currentScreenName)
+    FocusCurrentRootScreenIfTop()
+end function
+
+function FocusCurrentRootScreenIfTop() as void
+    if m.stack.getChildCount() <> 1 or m.currentScreenName = invalid
+        return
+    end if
+    screen = GetRootScreen(m.currentScreenName)
+    if screen <> invalid and screen.visible
+        NodeSetFocus(screen, true)
+    end if
 end function
 
 function PopScreen(_unused as dynamic)
@@ -53,6 +95,7 @@ function PopScreen(_unused as dynamic)
     if childCount > 1
         m.stack.removeChildIndex(childCount - 1)
         FocusTopScreen(invalid)
+        FocusCurrentRootScreenIfTop()
     end if
 end function
 
@@ -90,6 +133,7 @@ function ShowRootScreen(screenName as string) as void
     if StringUtils.IsNullOrEmpty(screenName)
         return
     end if
+    m.currentScreenName = screenName
     if not m.screens.DoesExist(screenName)
         screen = CreateObject("roSGNode", screenName)
         screen.id = screenName
@@ -99,6 +143,7 @@ function ShowRootScreen(screenName as string) as void
         if screen.hasField("binding_done")
             screen@.BindNode()
         end if
+        ThemeUtils.ApplyThemeToTree(screen, ThemeUtils.GlobalColors(m.global), true)
     end if
     screen = m.screens[screenName]
     if screen = invalid

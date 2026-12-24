@@ -33,7 +33,7 @@
                 vertFocusAnimationStyle="floatingFocus"
                 translation="[50,80]"
                 itemComponentName="InvidiousInstanceTestingItem" />
-            <ButtonEx
+            <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
                 id="closeButton"
                 text="Close"
                 iconVisible="false"

@@ -13,10 +13,9 @@
             wrap="true">
             <Font role="font" uri="font:SystemFontFile" size="18" />
         </Label>
-        <Button id="Button"
-            iconUri=""
-            focusedIconUri=""
-            showFocusFootprint="true"
+        <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png" id="Button"
+            textVisible="true"
+            iconVisible="false"
             minWidth="420" />
     </children>
 </component>

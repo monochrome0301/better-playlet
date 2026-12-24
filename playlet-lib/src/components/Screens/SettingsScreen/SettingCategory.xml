@@ -15,7 +15,7 @@
     <children>
         <Poster
             id="BackgroundFocused"
-            uri="pkg:/images/white.$$RES$$.9.png"
+            uri="pkg:/images/white-square.$$RES$$.9.png"
             visible="false" />
         <Poster
             id="Background"

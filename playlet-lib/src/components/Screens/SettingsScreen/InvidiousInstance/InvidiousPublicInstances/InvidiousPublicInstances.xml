@@ -15,7 +15,7 @@
             translation="[0,60]"
             width="960" />
 
-        <ButtonEx
+        <ButtonEx backgroundUri="pkg:/images/button-square.$$RES$$.9.png"
             id="refreshButton"
             iconVisible="false"
             text="Refresh"
